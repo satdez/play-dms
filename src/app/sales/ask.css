@@ -69,3 +69,4 @@ html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }
 .b.sl-askp > svg { color: var(--hl, var(--yellow, var(--fg))); }
 .b.sl-askp kbd.k { height: 18px; margin-left: 1px; border-radius: 99px; padding: 0 7px; }
 .b.sl-askp.on { background: color-mix(in oklab, var(--fg) 14%, transparent); }
+.chip.ak-sug { gap: 6px; }

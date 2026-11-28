@@ -14,6 +14,10 @@ import { FILTERS, optsOf, run, describe } from './prospect'
 import { brandIn } from './state'
 import { F_EMPTY } from './data'
 import { TodoRow, Composer, openMine } from '../todo/ui'
+import { ROLES } from '../data'
+import { view } from '../personas'
+import { refFor, resolve, Answer, suggestFor } from '../pages/Hub'
+import { RoleIcon } from '../ui'
 
 /* ───────── Placements ───────── */
 export const ASK_MODES = [
@@ -35,7 +39,7 @@ const initMode = () => {
 }
 
 /* ───────── Store ───────── */
-let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0 }
+let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0, mod: 'bd' }
 const subs = new Set()
 const emit = () => subs.forEach((f) => f())
 export const askSet = (p) => { S = { ...S, ...(typeof p === 'function' ? p(S) : p) }; emit() }
@@ -98,11 +102,22 @@ function FilterAnswer({ f }) {
   )
 }
 
+/** The workspaces this person can open: Ask answers across all of them, wherever it is asked. */
+const modsOf = () => ROLES.filter((r) => view().roles.includes(r.id)).map((r) => r.id)
+
+/** Brand → brand card (BD). On a BD page, filter-shaped → filters. Else the Home chat's KPI engine; a miss in BD is an honest Unknown brand. */
 function Reply({ m, close }) {
   const s = useStore()
   const st = s.sales
-  const f = !brandIn(m.q) && filtersFrom(m.q, st)
-  return f ? <FilterAnswer f={f} /> : <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
+  const { mod } = useAsk()
+  const mods = modsOf()
+  const bd = mods.includes('bd')
+  if (bd && brandIn(m.q)) return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
+  const f = bd && mod === 'bd' && filtersFrom(m.q, st)
+  if (f) return <FilterAnswer f={f} />
+  const ref = refFor(m.q, null, mods)
+  if (ref !== 'miss' || !bd) return <div className="sl-ans"><Answer a={resolve(ref, mods, s)} ask={(t) => askQ(t)} suggest={suggestFor(mods)} /></div>
+  return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
 }
 
 /** Messages only. `last` shows just the newest exchange (the Ask bar). */
@@ -128,16 +143,31 @@ export function AskMsgs({ close = askClose, last }) {
   )
 }
 
+const PLACEHOLDER = { bd: 'Ask about prospects, a brand or the pipeline', pod: 'Ask about campaigns, links, creators', finance: 'Ask about invoices and payments', todo: 'Ask about your to-dos, campaigns, invoices' }
+const placeholderFor = (mod) => PLACEHOLDER[mod] || 'Ask about campaigns, invoices, pipeline'
+
+/** Starters follow the page: BD gets brand and prospect questions; elsewhere this workspace's KPIs come first. */
 export function AskEmpty() {
-  return (
+  const { mod } = useAsk()
+  const mods = modsOf()
+  if (mod === 'bd' && mods.includes('bd')) return (
     <div className="sl-ask-empty">
       <div className="sl-ask-et">Ask about any brand</div>
       <div className="sl-ask-sug">{SUGGEST.map((x) => <button key={x} className="chip" onClick={() => askQ(x)}>{x}</button>)}</div>
     </div>
   )
+  const order = mods.includes(mod) ? [mod, ...mods.filter((x) => x !== mod)] : mods
+  return (
+    <div className="sl-ask-empty">
+      <div className="sl-ask-et">Ask anything</div>
+      <div className="sl-ask-sug">{suggestFor(order).map((k) => <button key={k.mod + k.id} className="chip ak-sug" onClick={() => askQ(k.q)}><RoleIcon role={k.mod} size={14} />{k.q}</button>)}</div>
+    </div>
+  )
 }
 
-export function AskInput({ autoFocus = true, placeholder = 'Ask about any brand', className = '', onEscape }) {
+export function AskInput({ autoFocus = true, placeholder: ph, className = '', onEscape }) {
+  const { mod } = useAsk()
+  const placeholder = ph || placeholderFor(mod)
   const [q, setQ] = useState('')
   const inp = useRef(null)
   useEffect(() => { if (autoFocus && !window.matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.current?.focus({ preventScroll: true }), 30) }, [autoFocus])
@@ -279,7 +309,7 @@ export function AskInline() {
     <section className={'ak-bar' + (show ? ' open' : '')}>
       <div className="ak-bar-row">
         <MessageCircleQuestion size={15} className="mute" />
-        <AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-bar-in" onEscape={askClose} />
+        <AskInput autoFocus={false} className="ak-bar-in" onEscape={askClose} />
         {thread.length > 0 && !open && <button className="b sm ghost" onClick={() => askSet({ open: true })}>Last answer</button>}
         {show && <><Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [], open: false })} aria-label="New chat"><Plus size={15} /></button></Tip><Tip label="Fold" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Fold"><X size={15} /></button></Tip></>}
         
@@ -311,18 +341,19 @@ function Foot() {
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="ak-foot-bar"><AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-foot-in" onEscape={askClose} /></div>
+      <div className="ak-foot-bar"><AskInput autoFocus={false} className="ak-foot-in" onEscape={askClose} /></div>
     </div>
   )
 }
 
 /* ───────── Frame: wraps the page body on BD pages ───────── */
 /** `fold(patch | null)` lets Make room / Side tabs fold the sidebar and the filter panel, then put them back. */
-export function AskFrame({ children, prefs, fold, inline }) {
+export function AskFrame({ children, prefs, fold, inline, mod, off }) {
   const { open, mode, hosts, tab } = useAsk()
+  useEffect(() => { askSet({ mod }) }, [mod])
   const snap = useRef(null)
   // Make room folds both; Side tabs folds only the filter panel. Closing restores what we changed and nothing else.
-  const wants = open && (mode === 'room' || (mode === 'slot' && !hosts) || mode === 'tabs')
+  const wants = !off && open && (mode === 'room' || (mode === 'slot' && !hosts) || mode === 'tabs')
   useEffect(() => {
     if (wants && !snap.current && (mode === 'room' || mode === 'tabs')) {
       const p = {}
@@ -340,6 +371,7 @@ export function AskFrame({ children, prefs, fold, inline }) {
     }
   }, [wants, mode]) // eslint-disable-line react-hooks/exhaustive-deps
   useEsc(wants, askClose)
+  if (off) return children
   return (
     <div className={'ak-body m-' + mode}>
       <div className="ak-main">

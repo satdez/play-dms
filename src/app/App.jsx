@@ -338,14 +338,14 @@ function Shell({ path }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((o) => !o); return }
       if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); go('/settings'); return }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant === 'docked') { e.preventDefault(); setDock((d) => (d?.kind === 'assistant' ? null : { kind: 'assistant' })); return }
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant !== 'docked' && mod === 'bd') { e.preventDefault(); askToggle(); return }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant !== 'docked' && mod !== 'hub') { e.preventDefault(); askToggle(); return }
       // ⌘B / Ctrl+B collapses the sidebar (list ⇄ board moved to ⇧⌘B). It morphs like the mouse toggles (Linear does the same).
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && exp !== 'vercel') { e.preventDefault(); markSidebarMorph(); setPrefs({ ...prefs, collapsed: !prefs.collapsed }); return }
       if (typing || e.metaKey || e.ctrlKey) return
       if (e.altKey && e.key === '0') { e.preventDefault(); go('/hub'); return }
       if (e.altKey && /^[1-3]$/.test(e.key)) { e.preventDefault(); const t = seen()[+e.key - 1]; if (t) switchRole(t.id); return }
       if (e.altKey && e.code === 'KeyH') { e.preventDefault(); const i = HOME_LAYOUTS.findIndex((x) => x.value === prefs.home); setPrefs({ ...prefs, home: HOME_LAYOUTS[(i + 1) % HOME_LAYOUTS.length].value }); go('/hub'); return }
-      if (e.altKey && e.code === 'KeyA' && VIEW.roles.includes('bd')) { e.preventDefault(); const i = ASK_MODES.findIndex((x) => x.value === (prefs.ask || 'room')); const n = ASK_MODES[(i + 1) % ASK_MODES.length]; setPrefs({ ...prefs, ask: n.value }); toast('Ask · ' + n.label, { description: n.tip }); return }
+      if (e.altKey && e.code === 'KeyA') { e.preventDefault(); const i = ASK_MODES.findIndex((x) => x.value === (prefs.ask || 'room')); const n = ASK_MODES[(i + 1) % ASK_MODES.length]; setPrefs({ ...prefs, ask: n.value }); toast('Ask · ' + n.label, { description: n.tip }); return }
       if (e.altKey && e.code === 'KeyE') { e.preventDefault(); setExp((s) => EXPERIENCES[(EXPERIENCES.findIndex((x) => x.id === s) + 1) % EXPERIENCES.length].id); return }
       if (e.altKey && e.code === 'KeyS') { e.preventDefault(); setStyle((s) => STYLES[(STYLES.findIndex((x) => x.id === s) + 1) % STYLES.length].id); return }
       if (e.altKey && e.code === 'KeyP') { e.preventDefault(); const i = PRESETS.findIndex((p) => p.id === presetOf(tune)?.id); setTune({ ...tune, ...PRESETS[style === 'pop' ? (i + 1) % PRESETS.length : Math.max(i, 0)].v }); return }
@@ -432,14 +432,13 @@ function Shell({ path }) {
     else page = { prospect: <Prospect />, companies: <CompaniesFirst id={parts[2]} />, stream: <Stream />, feed: <Feed />, discover: <Discover id={parts[2]} />, inbound: <SalesInbound />, accounts: <Accounts id={parts[2]} />, contacts: <Contacts />, pipeline: <Pipeline />, cases: <Cases id={parts[2]} lead={<KbSwitch at="cases" />} />, dashboard: <Pipeline />, outreach: <Pipeline />, proposals: <Pipeline />, kb: <Knowledge base="/bd/kb" id={parts[2]} lead={<KbSwitch at="kb" />} /> }[parts[1]] || <Feed />
   }
 
-  const cmdk = <><AppCommand open={cmd} setOpen={setCmd} role={role} switchRole={switchRole} look={look} toggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))} />{VIEW.roles.includes('bd') && <><AskSheet /><AddLeadSheet /></>}<TodoHost path={path} /><ShortcutsPanel /></>
+  const cmdk = <><AppCommand open={cmd} setOpen={setCmd} role={role} switchRole={switchRole} look={look} toggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))} /><AskSheet />{VIEW.roles.includes('bd') && <AddLeadSheet />}<TodoHost path={path} /><ShortcutsPanel /></>
   const scroll = <MotionConfig reducedMotion={prefs.motion === 'reduced' ? 'always' : 'user'}><div className="d-scroll" key={mod === 'settings' ? 'settings' : mod + '/' + (parts[1] || '') + '/' + (mod === 'bd' && ['discover', 'accounts', 'cases', 'companies'].includes(parts[1]) ? '' : parts[2] || '')}>{page}</div></MotionConfig>
   // Docking is opt-in: without it the page tree is exactly what it was.
   const reduced = prefs.motion === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  // BD pages: Ask sits in the layout in whichever placement is on (Settings › Preferences › Ask placement).
-  const asked = mod === 'bd' && VIEW.roles.includes('bd')
-    ? <AskFrame prefs={prefs} inline={!parts[1] || parts[1] === 'prospect'} fold={(p) => { if ('collapsed' in p) markSidebarMorph(); setPrefs({ ...prefs, ...p }) }}>{scroll}</AskFrame>
-    : scroll
+  // Every page but Home (which has its own chat): Ask sits in the layout in whichever placement is on (Settings › Preferences › Ask placement).
+  // Home stays wrapped but off, so leaving a page with Ask open still unfolds the sidebar.
+  const asked = <AskFrame off={mod === 'hub'} prefs={prefs} mod={mod} inline={mod === 'bd' && (!parts[1] || parts[1] === 'prospect')} fold={(p) => { if ('collapsed' in p) markSidebarMorph(); setPrefs({ ...prefs, ...p }) }}>{scroll}</AskFrame>
   const body = prefs.peek === 'docked' || prefs.assistant === 'docked'
     ? <div className={'nd-body' + (dock ? ' has-dock' : '')}>{asked}<DockPanel dock={dock} setDock={setDock} chat={chat} reduced={reduced} /></div>
     : asked
@@ -565,7 +564,7 @@ function VxBar({ parts, role, openNav, look }) {
       <div className="vx-bar-r">
         <ViewingAs look={look} />
         <AskPill />
-        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
+        {parts[0] !== 'hub' && <AskButton />}
         <TodoButton path={'/' + parts.join('/')} />
         {role === 'pod' && parts[0] !== 'hub' && <button className="vx-create" onClick={() => openNewCampaign()}><Plus size={15} /><span className="m-hide">Create New</span></button>}
       </div>
@@ -1158,7 +1157,7 @@ function TopBar({ parts, role, setCmd, openNav, look }) {
         <TodoButton path={'/' + parts.join('/')} />
         {look.prefs.sidebar !== 'sections' && <Notifications role={role} /> /* Sections keeps the bell in the sidebar */}
         <AskPill />
-        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
+        {parts[0] !== 'hub' && <AskButton />}
         {role === 'pod' && parts[0] !== 'settings' && parts[0] !== 'hub' && <Tip label="New campaign" kbd="C"><button className="b ink" onClick={() => openNewCampaign()} style={{ marginLeft: 6 }}><Plus size={15} /><span className="m-hide">New</span></button></Tip>}
       </div>
     </header>
