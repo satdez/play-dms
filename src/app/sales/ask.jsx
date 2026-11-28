@@ -31,8 +31,8 @@ const initMode = () => {
     const q = new URLSearchParams(location.search).get('ask')
     if (MODES.includes(q)) return q
     const p = JSON.parse(localStorage.getItem('wldd-prefs') || '{}').ask
-    return MODES.includes(p) ? p : 'sheet'
-  } catch { return 'sheet' }
+    return MODES.includes(p) ? p : 'room'
+  } catch { return 'room' }
 }
 
 /* ───────── Store ───────── */
@@ -162,11 +162,9 @@ export function PlaceMenu() {
         <div className="ak-place">
           <div className="pop-h">Placement</div>
           {ASK_MODES.map((m) => (
-            <Tip key={m.value} label={m.tip}>
-              <button className={mode === m.value ? 'on' : ''} onClick={() => { setAskPref(m.value); close() }}>
-                <span className="grow">{m.label}</span>{mode === m.value && <Check size={13} />}
-              </button>
-            </Tip>
+            <button key={m.value} className={mode === m.value ? 'on' : ''} onClick={() => { setAskPref(m.value); close() }}>
+              <span className="grow">{m.label}</span>{mode === m.value && <Check size={13} />}
+            </button>
           ))}
         </div>
       )}
