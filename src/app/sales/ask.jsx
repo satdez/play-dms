@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { MessageCircleQuestion, X, ArrowUp, Plus, LayoutPanelLeft, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { MessageCircleQuestion, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
 import { useStore } from '../store'
-import { Tip, EASE, DRAWER, ALT, MOD } from '../../shared/motion'
+import { Tip, EASE, DRAWER, MOD } from '../../shared/motion'
 import { BrandLogo } from '../../shared/brands'
-import { Popover } from '../ui'
 import { Wldd } from '../../loaders/Wldd'
 import { AskAnswer } from './ui'
 import { useProspect } from './kit'
@@ -151,26 +150,6 @@ export function AskInput({ autoFocus = true, placeholder = 'Ask about any brand'
   )
 }
 
-/** Switch placement from inside Ask, so the variations can be compared on the same screen. */
-export function PlaceMenu() {
-  const { mode } = useAsk()
-  return (
-    <Popover width={240} trigger={({ toggle, open }) => (
-      <Tip label="Placement" kbd={ALT + 'A'}><button className={'b ghost icon sm' + (open ? ' on' : '')} onClick={toggle} aria-label="Placement"><LayoutPanelLeft size={15} /></button></Tip>
-    )}>
-      {(close) => (
-        <div className="ak-place">
-          <div className="pop-h">Placement</div>
-          {ASK_MODES.map((m) => (
-            <button key={m.value} className={mode === m.value ? 'on' : ''} onClick={() => { setAskPref(m.value); close() }}>
-              <span className="grow">{m.label}</span>{mode === m.value && <Check size={13} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </Popover>
-  )
-}
 /** Placement is a preference; App listens and saves it. */
 export const setAskPref = (v) => window.dispatchEvent(new CustomEvent('ask:mode', { detail: v }))
 
@@ -181,7 +160,7 @@ export function AskHead({ onClose = askClose, title = 'Ask' }) {
       <MessageCircleQuestion size={16} className="mute" />
       <b className="grow">{title}</b>
       {thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
-      <PlaceMenu />
+      
       <Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={onClose} aria-label="Close"><X size={15} /></button></Tip>
     </div>
   )
@@ -280,7 +259,7 @@ function TodoTab() {
   const open = openMine(s.todo.items).filter((t) => !t.parent).sort((a, b) => (a.due ? +a.due : 9e15) - (b.due ? +b.due : 9e15))
   return (
     <div className="ak-thread">
-      <div className="sl-ask-hd"><ListChecks size={16} className="mute" /><b className="grow">To-dos <span className="mute num">{open.length}</span></b><PlaceMenu /><Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Close"><X size={15} /></button></Tip></div>
+      <div className="sl-ask-hd"><ListChecks size={16} className="mute" /><b className="grow">To-dos <span className="mute num">{open.length}</span></b><Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Close"><X size={15} /></button></Tip></div>
       <div className="sl-ask-body ak-todo">
         <Composer bare placeholder="Add a to-do" />
         <div className="td-rows">{open.map((t) => <TodoRow key={t.id} t={t} edit actions={false} />)}</div>
@@ -302,8 +281,8 @@ export function AskInline() {
         <MessageCircleQuestion size={15} className="mute" />
         <AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-bar-in" onEscape={askClose} />
         {thread.length > 0 && !open && <button className="b sm ghost" onClick={() => askSet({ open: true })}>Last answer</button>}
-        {show && <><Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [], open: false })} aria-label="New chat"><Plus size={15} /></button></Tip><PlaceMenu /><Tip label="Fold" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Fold"><X size={15} /></button></Tip></>}
-        {!show && <PlaceMenu />}
+        {show && <><Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [], open: false })} aria-label="New chat"><Plus size={15} /></button></Tip><Tip label="Fold" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Fold"><X size={15} /></button></Tip></>}
+        
       </div>
       <AnimatePresence initial={false}>
         {show && (
@@ -332,7 +311,7 @@ function Foot() {
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="ak-foot-bar"><AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-foot-in" onEscape={askClose} />{!show && <PlaceMenu />}</div>
+      <div className="ak-foot-bar"><AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-foot-in" onEscape={askClose} /></div>
     </div>
   )
 }

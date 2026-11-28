@@ -21,7 +21,7 @@ import { companyRequest, peopleRequest, runCompanySearch, runPeopleSearch, enric
 import { relOf, stageLabel, isOpen } from './state'
 import { Src, Rel, Val, CaseChip, openAddLead } from './ui'
 import { TodoBlock } from '../todo/ui'
-import { useAsk, askSet, useSlotHost, AskThread, PlaceMenu } from './ask'
+import { useAsk, askSet, useSlotHost, AskThread } from './ask'
 import {
   FILTERS, filterById, activeCount, describe, run, companyHref, inDb, peopleOf, isKnown, sigsOf, revealPeople, emailOf, phoneOf, unenriched,
   roleOf, FRESH, kbOf, heat, fmtDays, GROUPS, SCOPES, optsOf, facetCounts, quickFind, bdFilters, bdFilterSide, fetchName, companyByName, searchScope,
@@ -413,7 +413,6 @@ export function FilterFrame({ children, className = '' }) {
             <Tabs id="ak-slot" value={asking ? 'ask' : 'filters'} onChange={pick} options={[{ value: 'filters', label: 'Filters', count: activeCount(f) || null }, { value: 'ask', label: 'Ask' }]} />
             <span className="grow" />
             {asking && ak.thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
-            <PlaceMenu />
           </div>
         )}
         {asking ? <AskThread head={false} /> : <FilterBody bare={slot} />}

@@ -59,10 +59,6 @@
 .ak-fa-co { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 4px; }
 .ak-fa-c { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 
-/* Placement menu */
-.ak-place .tipw { display: block; }
-.ak-place button { width: 100%; }
-.ak-place button.on { font-weight: 600; }
 
 /* Bottom owns the foot of the page: the floating Tour button steps up above the prompt. */
 html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }
