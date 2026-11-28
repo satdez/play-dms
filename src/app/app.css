@@ -334,3 +334,6 @@ html[data-variant='app'] .sb-ws-g:not(.on) .sb-wsh .role-ic { background: color-
    tile's radius + that inset, so the two curves run parallel (concentric). Optically even, not just numerically. */
 html[data-variant='app'] .d-side .d-role { --g: 6px; height: calc(22px + 2 * var(--g)); padding: 0 10px 0 var(--g); gap: 10px; }
 html[data-variant='app']:not([data-style='pop']) .d-side .d-role { border-radius: calc(6px + var(--g)); }
+/* Collapse/expand morph: the page panel slides over the sidebar, so it paints above it (text included) while moving */
+.d.sb-anim > .d-main { position: relative; z-index: 2; }
+.d.sb-anim > .sb-edge { visibility: hidden; }

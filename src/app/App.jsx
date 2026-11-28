@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Command } from 'cmdk'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
@@ -350,6 +350,26 @@ function Shell({ path }) {
     return () => window.removeEventListener('keydown', on, true)
   }) // re-bind each render; cheap and keeps role fresh
 
+  // Sidebar collapse/expand morph (mouse only; ⌘B stays instant). The new sidebar mounts at its final width so nothing
+  // inside it reflows; the page panel slides from where its left edge was via a margin on the sidebar, and the new
+  // content fades up underneath. Measured from the panel's live edge, so a toggle mid-flight continues from there.
+  useLayoutEffect(() => {
+    const from = sbFrom; sbFrom = null
+    if (from == null || reducedMotion(prefs.motion)) return
+    const shell = document.querySelector('.d'), main = shell?.querySelector(':scope > .d-main')
+    if (!main) return
+    const delta = from - main.getBoundingClientRect().left
+    if (Math.abs(delta) < 1) return
+    const side = shell.querySelector(':scope > .d-side')
+    const opts = { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' }
+    shell.classList.add('sb-anim')
+    const el = side || main, prop = side ? 'marginRight' : 'marginLeft'
+    const base = parseFloat(getComputedStyle(el)[prop]) || 0
+    const a = el.animate([{ [prop]: base + delta + 'px' }, { [prop]: base + 'px' }], opts)
+    side?.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+    a.finished.catch(() => {}).finally(() => shell.classList.remove('sb-anim'))
+    return () => a.cancel()
+  }, [prefs.collapsed])
   useEffect(() => { setNavOpen(false) }, [path])
   // A docked record belongs to the page it was opened from; the assistant stays.
   useEffect(() => { setDock((d) => (d?.kind === 'record' ? null : d)) }, [mod, parts[1], parts[2]]) // eslint-disable-line
@@ -578,11 +598,15 @@ function TeamBell() {
    icons   — 56px column, labels in tooltips (full labels again in the phone drawer)
    stack   — every workspace in one list; the current one open, the others show their pending total (default)
    Navigation itself never animates: the active item is an instant fill. */
+/** Mouse toggles morph: remember where the page panel's left edge is, the shell animates from there after the swap. */
+let sbFrom = null
+const reducedMotion = (m) => m === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+const markSidebarMorph = () => { const m = document.querySelector('.d > .d-main'); sbFrom = m ? m.getBoundingClientRect().left : null }
 function CollapseBtn({ look, side }) {
   const c = look.prefs.collapsed
   return (
     <Tip label={c ? 'Expand sidebar' : 'Collapse sidebar'} kbd={MOD + 'B'} side={side}>
-      <button className="b ghost icon sm sb-col" onClick={() => look.setPrefs({ ...look.prefs, collapsed: !c })} aria-label={c ? 'Expand sidebar' : 'Collapse sidebar'}>
+      <button className="b ghost icon sm sb-col" onClick={() => { markSidebarMorph(); look.setPrefs({ ...look.prefs, collapsed: !c }) }} aria-label={c ? 'Expand sidebar' : 'Collapse sidebar'}>
         {c ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
       </button>
     </Tip>
@@ -622,9 +646,9 @@ function SideEdge({ look }) {
       if (Math.abs(dx) < 4) return
       s.moved = true; hide(); setDrag(true); document.documentElement.classList.add('sb-dragging')
     }
-    if (s.collapsed) { if (e.clientX > 150) { end(); dragged.current = true; setPrefs({ ...prefs, collapsed: false }) } return }
+    if (s.collapsed) { if (e.clientX > 150) { end(); dragged.current = true; markSidebarMorph(); setPrefs({ ...prefs, collapsed: false }) } return }
     if (!s.sizable) return
-    if (e.clientX < 96) { end(); dragged.current = true; setPrefs({ ...prefs, collapsed: true }); return }
+    if (e.clientX < 96) { end(); dragged.current = true; markSidebarMorph(); setPrefs({ ...prefs, collapsed: true }); return }
     s.w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, s.w0 + dx)))
     const shell = ref.current.parentElement
     shell.classList.add('sized'); shell.style.setProperty('--side-w', s.w + 'px')
@@ -651,7 +675,7 @@ function SideEdge({ look }) {
   }
   const click = () => {
     if (dragged.current) { dragged.current = false; return }
-    setPrefs({ ...prefs, collapsed: !c })
+    markSidebarMorph(); setPrefs({ ...prefs, collapsed: !c })
   }
 
   return (
@@ -1114,7 +1138,7 @@ function TopBar({ parts, role, setCmd, openNav, look }) {
   const hidden = look.prefs.collapsed && look.prefs.sidebar === 'icons'
   return (
     <header className="d-top">
-      {hidden && <Tip label="Show sidebar" kbd={MOD + 'B'}><button className="b ghost icon sb-show" onClick={() => look.setPrefs({ ...look.prefs, collapsed: false })} aria-label="Show sidebar"><PanelLeftOpen size={16} /></button></Tip>}
+      {hidden && <Tip label="Show sidebar" kbd={MOD + 'B'}><button className="b ghost icon sb-show" onClick={() => { markSidebarMorph(); look.setPrefs({ ...look.prefs, collapsed: false }) }} aria-label="Show sidebar"><PanelLeftOpen size={16} /></button></Tip>}
       <button className="b ghost icon m-menu" onClick={openNav} aria-label="Menu"><MenuIcon size={18} /></button>
       <Crumb meta={meta} />
       <div className="d-top-r">
