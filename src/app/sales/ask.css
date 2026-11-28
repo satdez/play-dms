@@ -66,3 +66,10 @@
 
 /* Bottom owns the foot of the page: the floating Tour button steps up above the prompt. */
 html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }
+
+/* Top-bar Ask: a labelled pill, last in the bar, so it reads as a feature and not one more icon. Accent on the icon only. */
+.b.sl-askp { gap: 7px; height: 30px; margin-left: 6px; padding: 0 6px 0 11px; border: 0; border-radius: 99px; font-weight: 500; color: var(--fg); background: color-mix(in oklab, var(--fg) 7%, transparent); box-shadow: none; }
+.b.sl-askp:hover { background: color-mix(in oklab, var(--fg) 11%, transparent); }
+.b.sl-askp > svg { color: var(--hl, var(--yellow, var(--fg))); }
+.b.sl-askp kbd.k { height: 18px; margin-left: 1px; border-radius: 99px; padding: 0 7px; }
+.b.sl-askp.on { background: color-mix(in oklab, var(--fg) 14%, transparent); }

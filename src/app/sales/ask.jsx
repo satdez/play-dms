@@ -232,8 +232,10 @@ export function AskButton() {
   // The Ask bar, the Bottom prompt and the Side tabs rail are already on screen; the button stays as the shortcut's home.
   const on = open && mode !== 'sheet'
   return (
-    <Tip label="Ask" kbd={MOD + 'J'}>
-      <button className={'b ghost icon sl-askb' + (on ? ' on' : '')} aria-pressed={on} onClick={askToggle} aria-label="Ask"><MessageCircleQuestion size={16} /></button>
+    <Tip label="Ask about any brand or prospect">
+      <button className={'b sm sl-askp' + (on ? ' on' : '')} aria-pressed={on} onClick={askToggle} aria-label="Ask">
+        <MessageCircleQuestion size={15} /><span>Ask</span><kbd className="k m-hide">{MOD + 'J'}</kbd>
+      </button>
     </Tip>
   )
 }

@@ -564,8 +564,8 @@ function VxBar({ parts, role, openNav, look }) {
       <div className="vx-bar-c ell">{meta.detail ? <span className={meta.plain ? '' : 'mono'}>{meta.detail}</span> : <>{meta.title}{meta.count != null && <span className="mute num" style={{ fontWeight: 400, marginLeft: 8 }}>{meta.count}</span>}</>}</div>
       <div className="vx-bar-r">
         <ViewingAs look={look} />
-        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
         <AskPill />
+        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
         <TodoButton path={'/' + parts.join('/')} />
         {role === 'pod' && parts[0] !== 'hub' && <button className="vx-create" onClick={() => openNewCampaign()}><Plus size={15} /><span className="m-hide">Create New</span></button>}
       </div>
@@ -1155,10 +1155,10 @@ function TopBar({ parts, role, setCmd, openNav, look }) {
       <div className="d-top-r">
         <ViewingAs look={look} />
         <Tip label="Search" kbd={MOD + 'K'}><button className="b ghost icon" onClick={() => setCmd(true)} aria-label="Search"><Search size={16} /></button></Tip>
-        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
         <TodoButton path={'/' + parts.join('/')} />
         {look.prefs.sidebar !== 'sections' && <Notifications role={role} /> /* Sections keeps the bell in the sidebar */}
         <AskPill />
+        {role === 'bd' && parts[0] === 'bd' && <AskButton />}
         {role === 'pod' && parts[0] !== 'settings' && parts[0] !== 'hub' && <Tip label="New campaign" kbd="C"><button className="b ink" onClick={() => openNewCampaign()} style={{ marginLeft: 6 }}><Plus size={15} /><span className="m-hide">New</span></button></Tip>}
       </div>
     </header>
