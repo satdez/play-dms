@@ -22,7 +22,8 @@ import { CampaignList, CampaignPage, PodApprovals } from './pages/Pod'
 import { FinCampaigns, FinInvoices, Payments, Requests, Vendors } from './pages/Finance'
 import { Feed, Discover, Inbound as SalesInbound, Accounts, Contacts, Pipeline, Cases } from './sales/pages'
 import { DealPage } from './sales/Deal'
-import { AskButton, AskDialog, AddLeadSheet, SalesBell, openAddLead, openAsk } from './sales/ui'
+import { AddLeadSheet, SalesBell, openAddLead, openAsk } from './sales/ui'
+import { AskButton, AskSheet, AskFrame, askSet, askToggle, ASK_MODES } from './sales/ask'
 import { isOpen } from './sales/state'
 import { ViewInfo } from './sales/ViewInfo'
 import { Prospect } from './sales/Prospecting'
@@ -35,6 +36,7 @@ import './sales/bdv.css'
 import { Radar, Compass, BookUser, Kanban, Library, RotateCcw, MessageCircleQuestion, Filter, Flame, Rows3, Handshake } from 'lucide-react'
 import { toast } from 'sonner'
 import './sales/sales.css'
+import './sales/ask.css'
 import Knowledge from './pages/Knowledge'
 import Settings, { SETTINGS_FLAT, SETTINGS_SECTIONS } from './pages/Settings'
 import { fmt as baseFmt } from '../data'
@@ -118,7 +120,7 @@ const readableOn = (hex) => {
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#141414' : '#ffffff'
 }
-const PREF_DEFAULTS = { font: 'style', accent: null, density: 'comfortable', motion: 'full', sidebar: 'stack', home: 'stack', peek: 'overlay', assistant: 'off', bd: 'prospect', bdFilters: 'bar', bdFilterSide: 'left', todoHome: 'strip', ...NOIR_DEFAULTS, viewAs: 'admin', collapsed: false, startRole: 'last', confirmApprove: false, numbers: 'indian', date: 'dmy', week: 'mon', tz: 'Asia/Kolkata' }
+const PREF_DEFAULTS = { font: 'style', accent: null, density: 'comfortable', motion: 'full', sidebar: 'stack', home: 'stack', peek: 'overlay', assistant: 'off', ask: 'sheet', bd: 'prospect', bdFilters: 'bar', bdFilterSide: 'left', todoHome: 'strip', ...NOIR_DEFAULTS, viewAs: 'admin', collapsed: false, startRole: 'last', confirmApprove: false, numbers: 'indian', date: 'dmy', week: 'mon', tz: 'Asia/Kolkata' }
 
 /** The persona being previewed (Settings › View as). Shell sets it every render, before any child reads it. */
 let VIEW = PERSONAS[0]
@@ -229,6 +231,9 @@ function Shell({ path }) {
   BDL = 'prospect'; setBdLayout(BDL); setBdFilters(prefs.bdFilters); setBdFilterSide(prefs.bdFilterSide)
   // The in-page "side panel / bar" switch writes the same preference as Settings.
   useEffect(() => { const on = (e) => setPrefsRaw((p) => { const n = { ...p, ...(e.detail.mode && { bdFilters: e.detail.mode }), ...(e.detail.side && { bdFilterSide: e.detail.side }) }; try { localStorage.setItem('wldd-prefs', JSON.stringify(n)) } catch {} return n }); window.addEventListener('bd:filters', on); return () => window.removeEventListener('bd:filters', on) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Ask placement: the store follows the preference; Ask's own Placement menu writes it back here.
+  useEffect(() => { askSet({ mode: prefs.ask || 'sheet' }) }, [prefs.ask])
+  useEffect(() => { const on = (e) => setPrefsRaw((p) => { const n = { ...p, ask: e.detail }; try { localStorage.setItem('wldd-prefs', JSON.stringify(n)) } catch {} return n }); window.addEventListener('ask:mode', on); return () => window.removeEventListener('ask:mode', on) }, [])
   const [role, setRole] = useState(() => {
     const m = path.split('/').filter(Boolean)[0]
     if (['pod', 'finance', 'bd'].includes(m)) return m // deep link decides — no switch animation on load
@@ -333,12 +338,14 @@ function Shell({ path }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((o) => !o); return }
       if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); go('/settings'); return }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant === 'docked') { e.preventDefault(); setDock((d) => (d?.kind === 'assistant' ? null : { kind: 'assistant' })); return }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant !== 'docked' && mod === 'bd') { e.preventDefault(); askToggle(); return }
       // ⌘B / Ctrl+B collapses the sidebar (list ⇄ board moved to ⇧⌘B). It morphs like the mouse toggles (Linear does the same).
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && exp !== 'vercel') { e.preventDefault(); markSidebarMorph(); setPrefs({ ...prefs, collapsed: !prefs.collapsed }); return }
       if (typing || e.metaKey || e.ctrlKey) return
       if (e.altKey && e.key === '0') { e.preventDefault(); go('/hub'); return }
       if (e.altKey && /^[1-3]$/.test(e.key)) { e.preventDefault(); const t = seen()[+e.key - 1]; if (t) switchRole(t.id); return }
       if (e.altKey && e.code === 'KeyH') { e.preventDefault(); const i = HOME_LAYOUTS.findIndex((x) => x.value === prefs.home); setPrefs({ ...prefs, home: HOME_LAYOUTS[(i + 1) % HOME_LAYOUTS.length].value }); go('/hub'); return }
+      if (e.altKey && e.code === 'KeyA' && VIEW.roles.includes('bd')) { e.preventDefault(); const i = ASK_MODES.findIndex((x) => x.value === (prefs.ask || 'sheet')); const n = ASK_MODES[(i + 1) % ASK_MODES.length]; setPrefs({ ...prefs, ask: n.value }); toast('Ask · ' + n.label, { description: n.tip }); return }
       if (e.altKey && e.code === 'KeyE') { e.preventDefault(); setExp((s) => EXPERIENCES[(EXPERIENCES.findIndex((x) => x.id === s) + 1) % EXPERIENCES.length].id); return }
       if (e.altKey && e.code === 'KeyS') { e.preventDefault(); setStyle((s) => STYLES[(STYLES.findIndex((x) => x.id === s) + 1) % STYLES.length].id); return }
       if (e.altKey && e.code === 'KeyP') { e.preventDefault(); const i = PRESETS.findIndex((p) => p.id === presetOf(tune)?.id); setTune({ ...tune, ...PRESETS[style === 'pop' ? (i + 1) % PRESETS.length : Math.max(i, 0)].v }); return }
@@ -425,13 +432,17 @@ function Shell({ path }) {
     else page = { prospect: <Prospect />, companies: <CompaniesFirst id={parts[2]} />, stream: <Stream />, feed: <Feed />, discover: <Discover id={parts[2]} />, inbound: <SalesInbound />, accounts: <Accounts id={parts[2]} />, contacts: <Contacts />, pipeline: <Pipeline />, cases: <Cases id={parts[2]} lead={<KbSwitch at="cases" />} />, dashboard: <Pipeline />, outreach: <Pipeline />, proposals: <Pipeline />, kb: <Knowledge base="/bd/kb" id={parts[2]} lead={<KbSwitch at="kb" />} /> }[parts[1]] || <Feed />
   }
 
-  const cmdk = <><AppCommand open={cmd} setOpen={setCmd} role={role} switchRole={switchRole} look={look} toggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))} />{VIEW.roles.includes('bd') && <><AskDialog /><AddLeadSheet /></>}<TodoHost path={path} /><ShortcutsPanel /></>
+  const cmdk = <><AppCommand open={cmd} setOpen={setCmd} role={role} switchRole={switchRole} look={look} toggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))} />{VIEW.roles.includes('bd') && <><AskSheet /><AddLeadSheet /></>}<TodoHost path={path} /><ShortcutsPanel /></>
   const scroll = <MotionConfig reducedMotion={prefs.motion === 'reduced' ? 'always' : 'user'}><div className="d-scroll" key={mod === 'settings' ? 'settings' : mod + '/' + (parts[1] || '') + '/' + (mod === 'bd' && ['discover', 'accounts', 'cases', 'companies'].includes(parts[1]) ? '' : parts[2] || '')}>{page}</div></MotionConfig>
   // Docking is opt-in: without it the page tree is exactly what it was.
   const reduced = prefs.motion === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  const body = prefs.peek === 'docked' || prefs.assistant === 'docked'
-    ? <div className={'nd-body' + (dock ? ' has-dock' : '')}>{scroll}<DockPanel dock={dock} setDock={setDock} chat={chat} reduced={reduced} /></div>
+  // BD pages: Ask sits in the layout in whichever placement is on (Settings › Preferences › Ask placement).
+  const asked = mod === 'bd' && VIEW.roles.includes('bd')
+    ? <AskFrame prefs={prefs} inline={!parts[1] || parts[1] === 'prospect'} fold={(p) => { if ('collapsed' in p) markSidebarMorph(); setPrefs({ ...prefs, ...p }) }}>{scroll}</AskFrame>
     : scroll
+  const body = prefs.peek === 'docked' || prefs.assistant === 'docked'
+    ? <div className={'nd-body' + (dock ? ' has-dock' : '')}>{asked}<DockPanel dock={dock} setDock={setDock} chat={chat} reduced={reduced} /></div>
+    : asked
   const dockCtx = { dock, setDock, peek: prefs.peek, assistant: prefs.assistant }
 
   if (exp === 'vercel') {

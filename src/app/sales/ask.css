@@ -1,0 +1,68 @@
+/* Ask placements (sales/ask.jsx). Sheet styles stay in sales.css; these are the in-layout ones. */
+
+/* Frame: page column + optional dock + optional rail */
+.ak-body { flex: 1; min-height: 0; display: flex; }
+.ak-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.ak-main > .d-scroll { flex: 1; min-height: 0; }
+.ak-thread { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+
+/* Dock column (Make room, Side tabs, Shared off a filter page) */
+.ak-dock { flex: none; overflow: hidden; display: flex; border-left: 1px solid var(--line); background: var(--surface); }
+.ak-dock-in { flex: none; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+
+/* Side tabs rail: always on screen, so Ask is never a hidden icon */
+.ak-rail { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-left: 1px solid var(--line); background: var(--surface); }
+.ak-rail .tipw { display: block; }
+.ak-rail-b { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+.ak-rail-b:hover { background: var(--hover); color: var(--fg); }
+.ak-rail-b:active { transform: scale(.97); }
+.ak-rail-b.on { background: color-mix(in oklab, var(--fg) 8%, transparent); color: var(--fg); }
+.ak-rail-n { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 9.5px; line-height: 15px; text-align: center; }
+.ak-todo { display: flex; flex-direction: column; gap: 10px; }
+
+/* Shared: the filter panel's second tab */
+.bdv-fp.ak-slot { padding-top: 0; }
+.ak-slot-tabs { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; height: 44px; margin-bottom: 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ak-slot-tabs .tabs { height: 100%; margin: 0; border-bottom: 0; align-items: stretch; }
+.ak-slot-tabs .tabs button { height: 100%; }
+.bdv-wp.asking > .bdv-fp { display: flex; flex-direction: column; height: calc(100dvh - 44px); padding: 0; overflow: hidden; }
+.bdv-wp.asking .ak-slot-tabs { flex: none; margin: 0; padding: 0 10px 0 16px; }
+.bdv-wp.asking .bdv-fp-rz { display: none; }
+
+/* Ask bar: on the page, above the results */
+.ak-bar-wrap { padding: 14px 24px 0; }
+.ak-bar { margin: 0 0 12px; border-radius: 12px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); transition: background .18s, box-shadow .18s; }
+.ak-bar:focus-within, .ak-bar.open { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2), 0 0 0 3px color-mix(in oklab, var(--fg) 5%, transparent); }
+.ak-bar-row { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 6px 4px 14px; }
+.ak-bar-row > svg { flex: none; }
+.sl-ask-in.ak-bar-in, .sl-ask-in.ak-bar-in:focus-within { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 4px; background: none; box-shadow: none; border: 0; border-radius: 0; }
+.ak-bar-in input { font-size: 14px; }
+.ak-bar-ans { overflow: hidden; border-top: 1px solid var(--line); }
+.ak-bar-scroll { max-height: 46vh; overflow: auto; padding: 14px 16px 16px; overscroll-behavior: contain; }
+.ak-bar-more { padding: 8px 16px 10px; border-top: 1px solid var(--line); }
+.ak-link { border: 0; padding: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* Bottom: prompt at the foot of the page; answers in a lower pane, nothing covered */
+.ak-foot { flex: none; display: flex; flex-direction: column; background: var(--surface); }
+.ak-foot.open { border-top: 1px solid var(--line); box-shadow: 0 -16px 28px -24px rgba(0, 0, 0, .3); }
+.ak-foot-pane { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.ak-foot-pane .sl-ask-body { flex: 1; min-height: 0; }
+.ak-foot-col { max-width: 760px; margin: 0 auto; }
+.ak-foot-bar { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px 12px; border-top: 1px solid var(--line); }
+.ak-foot.open .ak-foot-bar { border-top: 0; }
+.sl-ask-in.ak-foot-in { flex: 1; max-width: 720px; margin: 0; }
+
+/* Filter answers: what Ask understood, the counts, and one verb */
+.ak-fa-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ak-fa-n { margin: 10px 0 8px; color: var(--muted); font-size: 12.5px; }
+.ak-fa-n b { color: var(--fg); font-weight: 600; }
+.ak-fa-co { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 4px; }
+.ak-fa-c { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* Placement menu */
+.ak-place .tipw { display: block; }
+.ak-place button { width: 100%; }
+.ak-place button.on { font-weight: 600; }
+
+/* Bottom owns the foot of the page: the floating Tour button steps up above the prompt. */
+html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }

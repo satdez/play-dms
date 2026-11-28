@@ -1,0 +1,375 @@
+// Ask, placed six ways (Settings › Preferences › Ask placement · Alt+A cycles · ?ask=room).
+// One thread lives here, so switching placement mid-conversation keeps it.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { AnimatePresence, motion } from 'motion/react'
+import { MessageCircleQuestion, X, ArrowUp, Plus, LayoutPanelLeft, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { useStore } from '../store'
+import { Tip, EASE, DRAWER, ALT, MOD } from '../../shared/motion'
+import { BrandLogo } from '../../shared/brands'
+import { Popover } from '../ui'
+import { Wldd } from '../../loaders/Wldd'
+import { AskAnswer } from './ui'
+import { useProspect } from './kit'
+import { FILTERS, optsOf, run, describe } from './prospect'
+import { brandIn } from './state'
+import { F_EMPTY } from './data'
+import { TodoRow, Composer, openMine } from '../todo/ui'
+
+/* ───────── Placements ───────── */
+export const ASK_MODES = [
+  { value: 'sheet', label: 'Sheet', tip: 'Today: slides over the page and dims it' },
+  { value: 'room', label: 'Make room', tip: 'Docks beside the page; the sidebar folds to icons and the filter panel to chips while it is open' },
+  { value: 'slot', label: 'Shared', tip: 'Lives in the filter panel as a second tab; no new column' },
+  { value: 'tabs', label: 'Side tabs', tip: 'A slim rail on the right, always there: Ask and To-dos' },
+  { value: 'bar', label: 'Ask bar', tip: 'A prompt on the page above the results; answers push the list down' },
+  { value: 'foot', label: 'Bottom', tip: 'A prompt at the foot of the page; answers open in a lower pane' },
+]
+const MODES = ASK_MODES.map((m) => m.value)
+const initMode = () => {
+  try {
+    const q = new URLSearchParams(location.search).get('ask')
+    if (MODES.includes(q)) return q
+    const p = JSON.parse(localStorage.getItem('wldd-prefs') || '{}').ask
+    return MODES.includes(p) ? p : 'sheet'
+  } catch { return 'sheet' }
+}
+
+/* ───────── Store ───────── */
+let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0 }
+const subs = new Set()
+const emit = () => subs.forEach((f) => f())
+export const askSet = (p) => { S = { ...S, ...(typeof p === 'function' ? p(S) : p) }; emit() }
+export const useAsk = () => useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb) }, () => S)
+export const askMode = () => S.mode
+const reduced = () => document.documentElement.dataset.motion === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+export function askQ(text) {
+  const t = text.trim()
+  if (!t) return
+  const id = Math.random().toString(36).slice(2)
+  askSet((s) => ({ open: true, tab: 'ask', thread: [...s.thread, { id, q: t, busy: true }] }))
+  setTimeout(() => askSet((s) => ({ thread: s.thread.map((x) => (x.id === id ? { ...x, busy: false } : x)) })), reduced() ? 150 : 900)
+}
+export const askClose = () => askSet({ open: false })
+/** The top-bar button and MOD+J: open, or close if already open (the sheet closes itself). */
+export const askToggle = () => askSet((s) => ({ open: !(s.open && s.tab === 'ask'), tab: 'ask' }))
+/** The filter panel registers itself, so Shared knows whether there is a panel to share. */
+export const useSlotHost = (on) => useEffect(() => { if (!on) return; askSet((s) => ({ hosts: s.hosts + 1 })); return () => askSet((s) => ({ hosts: s.hosts - 1 })) }, [on])
+
+/* ───────── Words → filters ───────── */
+const FILTERABLE = ['funding', 'cat', 'city', 'kind', 'rel', 'role', 'dept', 'relevance']
+const RECENCY = [[/\b(today|last day)\b/i, '1d'], [/\b(this|last) week\b/i, '7d'], [/\b(two|2) weeks\b/i, '14d'], [/\b(this|last) month\b/i, '30d']]
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** "Series B beauty brands in Mumbai this week" → the same filter the panel would build. Null when nothing matches. */
+export function filtersFrom(text, st) {
+  const f = {}
+  let n = 0
+  for (const id of FILTERABLE) {
+    const def = FILTERS.find((d) => d.id === id)
+    const hit = optsOf(def, st).filter(([k, l]) => new RegExp('\\b' + esc(String(l)) + (id === 'kind' ? '' : '\\b'), 'i').test(text) || (id !== 'rel' && new RegExp('\\b' + esc(String(k)) + '\\b', 'i').test(text) && String(k).length > 2))
+    if (hit.length) { f[id] = hit.map(([k]) => k); n++ }
+  }
+  for (const [re, v] of RECENCY) if (re.test(text)) { f.recency = v; n++; break }
+  return n ? f : null
+}
+
+// openAsk(q) from anywhere (⌘K, record pages) lands here, in whichever placement is on.
+if (typeof window !== 'undefined') window.addEventListener('sales:ask', (e) => { askSet({ open: true, tab: 'ask' }); if (e.detail?.q) askQ(e.detail.q) })
+
+/* ───────── Thread ───────── */
+const SUGGEST = ['Series B beauty brands', 'Funding signals this week', 'What do we know about Licious?', 'Who owns Ather Energy?', 'Open pipeline']
+
+function FilterAnswer({ f }) {
+  const { st, setF, f: cur } = useProspect()
+  // The answer is the question on its own, every part required: not merged with whatever the panel holds.
+  const q = { ...F_EMPTY, ...f, match: 'all' }
+  const res = run(st, q)
+  const top = res.companies.slice(0, 4)
+  const applied = JSON.stringify({ ...F_EMPTY, ...cur }) === JSON.stringify(q)
+  return (
+    <div className="sl-ans ak-fa">
+      <div className="ak-fa-chips">{describe({ ...F_EMPTY, ...f }).split(' · ').map((x) => <span key={x} className="chip">{x}</span>)}</div>
+      <div className="ak-fa-n num"><b>{res.signals.length}</b> signals · <b>{res.companies.length}</b> companies · <b>{res.people.length}</b> people</div>
+      {top.length > 0 && <div className="ak-fa-co">{top.map(({ c }) => <span key={c.id} className="ak-fa-c"><BrandLogo name={c.name} size={18} radius={5} />{c.name}</span>)}</div>}
+      <div className="sl-ans-a">
+        <span className="grow" />
+        <button className={'b sm' + (applied ? '' : ' ink')} disabled={applied} onClick={() => setF(q)}>{applied ? <><Check size={13} />Applied</> : <><SlidersHorizontal size={13} />Apply filters</>}</button>
+      </div>
+    </div>
+  )
+}
+
+function Reply({ m, close }) {
+  const s = useStore()
+  const st = s.sales
+  const f = !brandIn(m.q) && filtersFrom(m.q, st)
+  return f ? <FilterAnswer f={f} /> : <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
+}
+
+/** Messages only. `last` shows just the newest exchange (the Ask bar). */
+export function AskMsgs({ close = askClose, last }) {
+  const { thread } = useAsk()
+  const end = useRef(null)
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [thread])
+  const list = last ? thread.slice(-1) : thread
+  return (
+    <>
+      {list.map((m) => (
+        <div key={m.id} className="sl-ask-m">
+          <div className="sl-ask-q">{m.q}</div>
+          {m.busy ? <div className="sl-ask-think" role="status" aria-label="Thinking"><Wldd mode="cycle" size={26} tight label="Thinking" /></div> : (
+            <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }}>
+              <Reply m={m} close={close} />
+            </motion.div>
+          )}
+        </div>
+      ))}
+      <div ref={end} />
+    </>
+  )
+}
+
+export function AskEmpty() {
+  return (
+    <div className="sl-ask-empty">
+      <div className="sl-ask-et">Ask about any brand</div>
+      <div className="sl-ask-sug">{SUGGEST.map((x) => <button key={x} className="chip" onClick={() => askQ(x)}>{x}</button>)}</div>
+    </div>
+  )
+}
+
+export function AskInput({ autoFocus = true, placeholder = 'Ask about any brand', className = '', onEscape }) {
+  const [q, setQ] = useState('')
+  const inp = useRef(null)
+  useEffect(() => { if (autoFocus && !window.matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.current?.focus({ preventScroll: true }), 30) }, [autoFocus])
+  return (
+    <form className={'sl-ask-in ' + className} onSubmit={(e) => { e.preventDefault(); askQ(q); setQ('') }}>
+      <input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
+        onKeyDown={(e) => { if (e.key === 'Escape' && onEscape) { e.stopPropagation(); onEscape() } }} />
+      <button className="b ink icon sm" type="submit" disabled={!q.trim()} aria-label="Ask"><ArrowUp size={14} /></button>
+    </form>
+  )
+}
+
+/** Switch placement from inside Ask, so the variations can be compared on the same screen. */
+export function PlaceMenu() {
+  const { mode } = useAsk()
+  return (
+    <Popover width={240} trigger={({ toggle, open }) => (
+      <Tip label="Placement" kbd={ALT + 'A'}><button className={'b ghost icon sm' + (open ? ' on' : '')} onClick={toggle} aria-label="Placement"><LayoutPanelLeft size={15} /></button></Tip>
+    )}>
+      {(close) => (
+        <div className="ak-place">
+          <div className="pop-h">Placement</div>
+          {ASK_MODES.map((m) => (
+            <Tip key={m.value} label={m.tip}>
+              <button className={mode === m.value ? 'on' : ''} onClick={() => { setAskPref(m.value); close() }}>
+                <span className="grow">{m.label}</span>{mode === m.value && <Check size={13} />}
+              </button>
+            </Tip>
+          ))}
+        </div>
+      )}
+    </Popover>
+  )
+}
+/** Placement is a preference; App listens and saves it. */
+export const setAskPref = (v) => window.dispatchEvent(new CustomEvent('ask:mode', { detail: v }))
+
+export function AskHead({ onClose = askClose, title = 'Ask' }) {
+  const { thread } = useAsk()
+  return (
+    <div className="sl-ask-hd">
+      <MessageCircleQuestion size={16} className="mute" />
+      <b className="grow">{title}</b>
+      {thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
+      <PlaceMenu />
+      <Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={onClose} aria-label="Close"><X size={15} /></button></Tip>
+    </div>
+  )
+}
+
+/** Header + messages + input: the whole chat, for any column. */
+export function AskThread({ head = true, onClose = askClose, closeOnGo }) {
+  const { thread } = useAsk()
+  return (
+    <div className="ak-thread">
+      {head && <AskHead onClose={onClose} />}
+      <div className="sl-ask-body">{!thread.length ? <AskEmpty /> : <AskMsgs close={closeOnGo ? askClose : () => {}} />}</div>
+      <AskInput />
+    </div>
+  )
+}
+
+const useEsc = (on, fn) => useEffect(() => {
+  if (!on) return
+  const k = (e) => { if (e.key === 'Escape' && !document.querySelector('.pop, .cmdk-content, [role=dialog]:not(.sl-ask)')) fn() }
+  window.addEventListener('keydown', k)
+  return () => window.removeEventListener('keydown', k)
+}, [on]) // eslint-disable-line react-hooks/exhaustive-deps
+
+/* ───────── 1 · Sheet (today) ───────── */
+export function AskSheet() {
+  const { open, mode } = useAsk()
+  const on = open && mode === 'sheet'
+  useEsc(on, askClose)
+  return createPortal(
+    <AnimatePresence>
+      {on && (
+        <>
+          <motion.div className="sl-ask-scrim" onClick={askClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
+          <motion.aside className="sl-ask" role="dialog" aria-label="Ask" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%', transition: { duration: 0.2, ease: EASE } }} transition={{ duration: 0.32, ease: DRAWER }}>
+            <AskThread closeOnGo />
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>,
+    document.body,
+  )
+}
+
+/* ───────── Top-bar button ───────── */
+export function AskButton() {
+  const { open, mode } = useAsk()
+  // The Ask bar, the Bottom prompt and the Side tabs rail are already on screen; the button stays as the shortcut's home.
+  const on = open && mode !== 'sheet'
+  return (
+    <Tip label="Ask" kbd={MOD + 'J'}>
+      <button className={'b ghost icon sl-askb' + (on ? ' on' : '')} aria-pressed={on} onClick={askToggle} aria-label="Ask"><MessageCircleQuestion size={16} /></button>
+    </Tip>
+  )
+}
+
+/* ───────── Dock column (Make room · Shared off a filter page · Side tabs) ───────── */
+function Dock({ on, w = 400, children, className = '' }) {
+  const t = { duration: reduced() ? 0 : 0.26, ease: EASE }
+  return (
+    <AnimatePresence initial={false}>
+      {on && (
+        <motion.aside key="ak" className={'ak-dock ' + className} aria-label="Ask" initial={{ width: 0 }} animate={{ width: w }} exit={{ width: 0, transition: t }} transition={t}>
+          <div className="ak-dock-in" style={{ width: w }}>{children}</div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/* ───────── 4 · Side tabs ───────── */
+const TABS = [{ id: 'ask', label: 'Ask', icon: MessageCircleQuestion }, { id: 'todo', label: 'To-dos', icon: ListChecks }]
+function TabsRail() {
+  const { open, tab } = useAsk()
+  const s = useStore()
+  const n = { todo: openMine(s.todo.items).filter((t) => !t.parent).length }
+  return (
+    <nav className="ak-rail" aria-label="Side tabs">
+      {TABS.map(({ id, label, icon: I }) => {
+        const on = open && tab === id
+        return (
+          <Tip key={id} label={label} kbd={id === 'ask' ? MOD + 'J' : undefined}>
+            <button className={'ak-rail-b' + (on ? ' on' : '')} aria-pressed={on} aria-label={label} onClick={() => askSet({ open: !on, tab: id })}>
+              <I size={16} />{n[id] > 0 && <span className="ak-rail-n num">{n[id]}</span>}
+            </button>
+          </Tip>
+        )
+      })}
+    </nav>
+  )
+}
+function TodoTab() {
+  const s = useStore()
+  const open = openMine(s.todo.items).filter((t) => !t.parent).sort((a, b) => (a.due ? +a.due : 9e15) - (b.due ? +b.due : 9e15))
+  return (
+    <div className="ak-thread">
+      <div className="sl-ask-hd"><ListChecks size={16} className="mute" /><b className="grow">To-dos <span className="mute num">{open.length}</span></b><PlaceMenu /><Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Close"><X size={15} /></button></Tip></div>
+      <div className="sl-ask-body ak-todo">
+        <Composer bare placeholder="Add a to-do" />
+        <div className="td-rows">{open.map((t) => <TodoRow key={t.id} t={t} edit actions={false} />)}</div>
+      </div>
+    </div>
+  )
+}
+
+/* ───────── 5 · Ask bar ───────── */
+/** Sits on the page, above the results. Answers drop in under it and push the list; Esc folds them away. */
+export function AskInline() {
+  const { open, thread, mode } = useAsk()
+  useEsc(open && thread.length > 0, askClose)
+  if (mode !== 'bar') return null
+  const show = open && thread.length > 0
+  return (
+    <section className={'ak-bar' + (show ? ' open' : '')}>
+      <div className="ak-bar-row">
+        <MessageCircleQuestion size={15} className="mute" />
+        <AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-bar-in" onEscape={askClose} />
+        {thread.length > 0 && !open && <button className="b sm ghost" onClick={() => askSet({ open: true })}>Last answer</button>}
+        {show && <><Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [], open: false })} aria-label="New chat"><Plus size={15} /></button></Tip><PlaceMenu /><Tip label="Fold" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Fold"><X size={15} /></button></Tip></>}
+        {!show && <PlaceMenu />}
+      </div>
+      <AnimatePresence initial={false}>
+        {show && (
+          <motion.div key="a" className="ak-bar-ans" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduced() ? 0 : 0.24, ease: EASE }}>
+            <div className="ak-bar-scroll"><AskMsgs last close={askClose} /></div>
+            {thread.length > 1 && <div className="ak-bar-more mute xs num">{thread.length - 1} earlier · <button className="ak-link" onClick={() => setAskPref('room')}>open as a panel</button></div>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}
+
+/* ───────── 6 · Bottom ───────── */
+function Foot() {
+  const { open, thread } = useAsk()
+  useEsc(open, askClose)
+  const show = open && thread.length > 0
+  return (
+    <div className={'ak-foot' + (show ? ' open' : '')}>
+      <AnimatePresence initial={false}>
+        {show && (
+          <motion.div key="p" className="ak-foot-pane" initial={{ height: 0 }} animate={{ height: '46vh' }} exit={{ height: 0 }} transition={{ duration: reduced() ? 0 : 0.28, ease: DRAWER }}>
+            <AskHead />
+            <div className="sl-ask-body"><div className="ak-foot-col"><AskMsgs /></div></div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="ak-foot-bar"><AskInput autoFocus={false} placeholder="Ask about prospects, a brand or the pipeline" className="ak-foot-in" onEscape={askClose} />{!show && <PlaceMenu />}</div>
+    </div>
+  )
+}
+
+/* ───────── Frame: wraps the page body on BD pages ───────── */
+/** `fold(patch | null)` lets Make room / Side tabs fold the sidebar and the filter panel, then put them back. */
+export function AskFrame({ children, prefs, fold, inline }) {
+  const { open, mode, hosts, tab } = useAsk()
+  const snap = useRef(null)
+  // Make room folds both; Side tabs folds only the filter panel. Closing restores what we changed and nothing else.
+  const wants = open && (mode === 'room' || (mode === 'slot' && !hosts) || mode === 'tabs')
+  useEffect(() => {
+    if (wants && !snap.current && (mode === 'room' || mode === 'tabs')) {
+      const p = {}
+      if (mode === 'room' && !prefs.collapsed && prefs.sidebar !== 'icons') p.collapsed = true
+      if (prefs.bdFilters === 'panel') p.bdFilters = 'bar'
+      snap.current = p
+      if (Object.keys(p).length) fold(p)
+    } else if (!wants && snap.current) {
+      const p = snap.current
+      snap.current = null
+      const back = {}
+      if (p.collapsed && prefs.collapsed) back.collapsed = false
+      if (p.bdFilters && prefs.bdFilters === 'bar') back.bdFilters = 'panel'
+      if (Object.keys(back).length) fold(back)
+    }
+  }, [wants, mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEsc(wants, askClose)
+  return (
+    <div className={'ak-body m-' + mode}>
+      <div className="ak-main">
+        {mode === 'bar' && !inline && <div className="ak-bar-wrap"><AskInline /></div>}
+        {children}
+        {mode === 'foot' && <Foot />}
+      </div>
+      <Dock on={wants} w={mode === 'tabs' ? 380 : 400} className={'k-' + mode}>{mode === 'tabs' && tab === 'todo' ? <TodoTab /> : <AskThread />}</Dock>
+      {mode === 'tabs' && <TabsRail />}
+    </div>
+  )
+}

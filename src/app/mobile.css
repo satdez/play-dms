@@ -467,3 +467,12 @@ html[data-exp='vercel'] .agd { background: var(--surface); border-radius: 8px; b
 @media (max-width: 760px) {
   .bdv-co-r .bdv-via { display: none; }
 }
+
+/* Ask placements (sales/ask.css): on phones every docked placement becomes a full-screen sheet; the rail goes. */
+@media (max-width: 760px) {
+  .ak-rail { display: none; }
+  .ak-dock { position: fixed; inset: 0; z-index: 71; width: 100vw !important; border-left: 0; }
+  .ak-dock-in { width: 100vw !important; }
+  .ak-bar-wrap { padding: 10px 12px 0; }
+  .ak-foot-bar { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}

@@ -6,6 +6,7 @@ import { Src } from './ui'
 import { useProspect, FilterTop, FilterFrame, SigRow, CoRow, PersonRow, InboundRow, MomentRow, BeyondRow, BulkBar } from './kit'
 import { isKnown, setSearchScope } from './prospect'
 import { Tour } from './Tour'
+import { AskInline } from './ask'
 
 const TABS = { signals: 'Signals', companies: 'Companies', people: 'People', inbound: 'Inbound', moments: 'Moments' }
 const ORDER0 = Object.keys(TABS)
@@ -54,6 +55,7 @@ export function Prospect() {
     <FilterFrame>
     <div className="d-page wide bdv-page">
       <div className="d-head"><h1 className="d-h1">Prospecting</h1></div>
+      <AskInline />
       <FilterTop />
       <div className="bdv-tabrow">
         <Tabs id="bdv-pt" value={tab} onChange={setTab} options={order.map((k) => ({ value: k, label: TABS[k], count: n[k] }))} />

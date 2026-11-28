@@ -21,6 +21,7 @@ import { companyRequest, peopleRequest, runCompanySearch, runPeopleSearch, enric
 import { relOf, stageLabel, isOpen } from './state'
 import { Src, Rel, Val, CaseChip, openAddLead } from './ui'
 import { TodoBlock } from '../todo/ui'
+import { useAsk, askSet, useSlotHost, AskThread, PlaceMenu } from './ask'
 import {
   FILTERS, filterById, activeCount, describe, run, companyHref, inDb, peopleOf, isKnown, sigsOf, revealPeople, emailOf, phoneOf, unenriched,
   roleOf, FRESH, kbOf, heat, fmtDays, GROUPS, SCOPES, optsOf, facetCounts, quickFind, bdFilters, bdFilterSide, fetchName, companyByName, searchScope,
@@ -325,7 +326,7 @@ function FacetList({ def, f, setF, c, opts, v, act, name, clear }) {
 }
 const isSel = (def, v, k) => (def.single ? v === k : v.includes(k)) ? 1 : 0
 
-export function FilterBody({ sheet, onDone }) {
+export function FilterBody({ sheet, onDone, bare }) {
   const { st, f, setF, res } = useProspect()
   const counts = useMemo(() => facetCounts(st, f), [st.signals, st.inbound, st.accounts, st.db, st.revealed, f]) // eslint-disable-line react-hooks/exhaustive-deps
   const [shut, setShut] = useState({})
@@ -334,7 +335,7 @@ export function FilterBody({ sheet, onDone }) {
   return (
     <div className={'bdv-fb' + (sheet ? ' in-sheet' : '')}>
       <div className="bdv-fb-h">
-        <b className="grow">Filters{n > 0 && <span className="num mute"> {n}</span>}</b>
+        <b className="grow">{!bare && <>Filters{n > 0 && <span className="num mute"> {n}</span>}</>}</b>
         {n > 0 && <button className="b sm ghost" onClick={() => setF(F_EMPTY)}>Clear all</button>}
         {!sheet && <Tip label="Filters as a bar"><button className="b ghost icon sm" onClick={() => setFilterMode('bar')} aria-label="Filters as a bar"><PanelLeftClose size={15} /></button></Tip>}
       </div>
@@ -394,13 +395,28 @@ export function FilterFrame({ children, className = '' }) {
     const up = () => { document.documentElement.classList.remove('bdv-resizing'); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   }
-  const panel = bdFilters() === 'panel' && !narrow
+  // Ask placement "Shared": Ask is the panel's second tab, so it never adds a column.
+  const ak = useAsk()
+  const { f } = useProspect()
+  const slot = ak.mode === 'slot' && !narrow
+  const asking = slot && ak.open && ak.tab === 'ask'
+  useSlotHost(slot)
+  const panel = (bdFilters() === 'panel' || asking) && !narrow
   if (!panel) return children
   const right = bdFilterSide() === 'right'
+  const pick = (v) => { if (v === 'ask') askSet({ open: true, tab: 'ask' }); else { if (bdFilters() !== 'panel') setFilterMode('panel'); askSet({ open: false }) } }
   return (
-    <div className={'bdv-wp ' + className + (right ? ' right' : '')} style={{ '--fpw': w + 'px' }}>
-      <aside className="bdv-fp" aria-label="Filters" onContextMenu={(e) => { if (e.target.closest('input, textarea')) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
-        <FilterBody />
+    <div className={'bdv-wp ' + className + (right ? ' right' : '') + (asking ? ' asking' : '')} style={{ '--fpw': (asking ? Math.max(w, 380) : w) + 'px' }}>
+      <aside className={'bdv-fp' + (slot ? ' ak-slot' : '')} aria-label={asking ? 'Ask' : 'Filters'} onContextMenu={(e) => { if (asking || e.target.closest('input, textarea')) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
+        {slot && (
+          <div className="ak-slot-tabs">
+            <Tabs id="ak-slot" value={asking ? 'ask' : 'filters'} onChange={pick} options={[{ value: 'filters', label: 'Filters', count: activeCount(f) || null }, { value: 'ask', label: 'Ask' }]} />
+            <span className="grow" />
+            {asking && ak.thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
+            <PlaceMenu />
+          </div>
+        )}
+        {asking ? <AskThread head={false} /> : <FilterBody bare={slot} />}
       </aside>
       <div className="bdv-fp-rz" role="separator" aria-orientation="vertical" aria-label="Resize filters" aria-valuemin={FPW_MIN} aria-valuemax={FPW_MAX} aria-valuenow={w} tabIndex={0}
           onPointerDown={(e) => startResize(e, right)} onDoubleClick={() => setW(FPW_DEF)}
