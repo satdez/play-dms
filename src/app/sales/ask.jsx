@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bot, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { Bot, PanelRight, Maximize2, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
 import { useStore } from '../store'
 import { Tip, EASE, DRAWER, MOD } from '../../shared/motion'
 import { BrandLogo } from '../../shared/brands'
@@ -39,7 +39,7 @@ const initMode = () => {
 }
 
 /* ───────── Store ───────── */
-let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0, mod: 'bd' }
+let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0, mod: 'bd', side: false }
 const subs = new Set()
 const emit = () => subs.forEach((f) => f())
 export const askSet = (p) => { S = { ...S, ...(typeof p === 'function' ? p(S) : p) }; emit() }
@@ -50,7 +50,7 @@ export function askQ(text) {
   const t = text.trim()
   if (!t) return
   const id = Math.random().toString(36).slice(2)
-  askSet((s) => ({ open: true, tab: 'ask', thread: [...s.thread, { id, q: t, busy: true }] }))
+  askSet((s) => ({ open: true, tab: 'ask', thread: [...s.thread, { id, q: t, busy: true, mod: s.mod }] })) // an answer keeps the page it was asked on
   setTimeout(() => askSet((s) => ({ thread: s.thread.map((x) => (x.id === id ? { ...x, busy: false } : x)) })), reduced() ? 150 : 900)
 }
 export const askClose = () => askSet({ open: false })
@@ -96,7 +96,7 @@ function FilterAnswer({ f }) {
       {top.length > 0 && <div className="ak-fa-co">{top.map(({ c }) => <span key={c.id} className="ak-fa-c"><BrandLogo name={c.name} size={18} radius={5} />{c.name}</span>)}</div>}
       <div className="sl-ans-a">
         <span className="grow" />
-        <button className={'b sm' + (applied ? '' : ' ink')} disabled={applied} onClick={() => setF(q)}>{applied ? <><Check size={13} />Applied</> : <><SlidersHorizontal size={13} />Apply filters</>}</button>
+        <button className={'b sm' + (applied ? '' : ' ink')} disabled={applied} onClick={() => { setF(q); if (S.mod !== 'bd') location.hash = '#/bd/prospect' }}>{applied ? <><Check size={13} />Applied</> : <><SlidersHorizontal size={13} />Apply filters</>}</button>
       </div>
     </div>
   )
@@ -109,7 +109,7 @@ const modsOf = () => ROLES.filter((r) => view().roles.includes(r.id)).map((r) =>
 function Reply({ m, close }) {
   const s = useStore()
   const st = s.sales
-  const { mod } = useAsk()
+  const mod = m.mod
   const mods = modsOf()
   const bd = mods.includes('bd')
   if (bd && brandIn(m.q)) return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
@@ -184,13 +184,15 @@ export function AskInput({ autoFocus = true, placeholder: ph, className = '', on
 export const setAskPref = (v) => window.dispatchEvent(new CustomEvent('ask:mode', { detail: v }))
 
 export function AskHead({ onClose = askClose, title = 'Agent' }) {
-  const { thread } = useAsk()
+  const { thread, mod, side } = useAsk()
   return (
     <div className="sl-ask-hd">
       <Bot size={16} className="mute" />
       <b className="grow">{title}</b>
       {thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
-      
+      {mod === 'hub' && (side
+        ? <Tip label="Fill Home"><button className="b ghost icon sm" onClick={() => askSet({ side: false })} aria-label="Fill Home"><Maximize2 size={14} /></button></Tip>
+        : <Tip label="Show Home beside"><button className="b ghost icon sm" onClick={() => askSet({ side: true })} aria-label="Show Home beside"><PanelRight size={15} /></button></Tip>)}
       <Tip label="Close" kbd="Esc"><button className="b ghost icon sm" onClick={onClose} aria-label="Close"><X size={15} /></button></Tip>
     </div>
   )
@@ -250,13 +252,13 @@ export function AskButton() {
 }
 
 /* ───────── Dock column (Make room · Shared off a filter page · Side tabs) ───────── */
-function Dock({ on, w = 400, children, className = '' }) {
-  const t = { duration: reduced() ? 0 : 0.26, ease: EASE }
+function Dock({ on, w = 400, fluid, children, className = '' }) {
+  const t = { duration: reduced() ? 0 : 0.3, ease: DRAWER }
   return (
     <AnimatePresence initial={false}>
       {on && (
         <motion.aside key="ak" className={'ak-dock ' + className} aria-label="Agent" initial={{ width: 0 }} animate={{ width: w }} exit={{ width: 0, transition: t }} transition={t}>
-          <div className="ak-dock-in" style={{ width: w }}>{children}</div>
+          <div className="ak-dock-in" style={{ width: fluid ? '100%' : w }}>{children}</div>
         </motion.aside>
       )}
     </AnimatePresence>
@@ -346,16 +348,31 @@ function Foot() {
   )
 }
 
-/* ───────── Frame: wraps the page body on BD pages ───────── */
-/** `fold(patch | null)` lets Make room / Side tabs fold the sidebar and the filter panel, then put them back. */
-export function AskFrame({ children, prefs, fold, inline, mod, off }) {
-  const { open, mode, hosts, tab } = useAsk()
-  useEffect(() => { askSet({ mod }) }, [mod])
-  const snap = useRef(null)
-  // Make room folds both; Side tabs folds only the filter panel. Closing restores what we changed and nothing else.
-  const wants = !off && open && (mode === 'room' || (mode === 'slot' && !hosts) || mode === 'tabs')
+/* ───────── Frame: wraps every page body ───────── */
+/** `fold(patch)` lets Make room / Side tabs fold the sidebar and the filter panel, then put them back.
+    Home (`home`): the panel never closes on arrival. It grows from its column to fill Home, same thread;
+    "Show Home beside" docks it back to the side, and Home's own chat box steps aside so there is only one. */
+export function AskFrame({ children, prefs, fold, inline, mod, home }) {
+  const { open, mode, hosts, tab, side } = useAsk()
+  useEffect(() => { askSet(home ? { mod, side: false } : { mod }) }, [mod]) // eslint-disable-line react-hooks/exhaustive-deps
+  const body = useRef(null)
+  const [W, setW] = useState(0)
   useEffect(() => {
-    if (wants && !snap.current && (mode === 'room' || mode === 'tabs')) {
+    const el = body.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(el.clientWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const snap = useRef(null)
+  const docked = mode === 'room' || (mode === 'slot' && !hosts) || mode === 'tabs'
+  // On Home every placement but the sheet shows as this panel (Home has no filter panel, bar or foot of its own to share).
+  const show = open && (home ? mode !== 'sheet' : docked)
+  const full = home && show && !side
+  // Make room folds both; Side tabs folds only the filter panel. Never on Home. Closing (or reaching Home) restores what we changed.
+  const wants = show && !home && (mode === 'room' || mode === 'tabs')
+  useEffect(() => {
+    if (wants && !snap.current) {
       const p = {}
       if (mode === 'room' && !prefs.collapsed && prefs.sidebar !== 'icons') p.collapsed = true
       if (prefs.bdFilters === 'panel') p.bdFilters = 'bar'
@@ -370,17 +387,18 @@ export function AskFrame({ children, prefs, fold, inline, mod, off }) {
       if (Object.keys(back).length) fold(back)
     }
   }, [wants, mode]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEsc(wants, askClose)
-  if (off) return children
+  useEsc(show, askClose)
+  const rail = mode === 'tabs'
+  const w = full ? Math.max(400, W - (rail ? 44 : 0)) : rail ? 380 : 400
   return (
-    <div className={'ak-body m-' + mode}>
+    <div ref={body} className={'ak-body m-' + mode + (home ? ' home' + (show ? (full ? ' full' : ' side') : '') : '')}>
       <div className="ak-main">
-        {mode === 'bar' && !inline && <div className="ak-bar-wrap"><AskInline /></div>}
+        {!home && mode === 'bar' && !inline && <div className="ak-bar-wrap"><AskInline /></div>}
         {children}
-        {mode === 'foot' && <Foot />}
+        {!home && mode === 'foot' && <Foot />}
       </div>
-      <Dock on={wants} w={mode === 'tabs' ? 380 : 400} className={'k-' + mode}>{mode === 'tabs' && tab === 'todo' ? <TodoTab /> : <AskThread />}</Dock>
-      {mode === 'tabs' && <TabsRail />}
+      <Dock on={show} w={w} fluid={home} className={'k-' + mode}>{rail && tab === 'todo' ? <TodoTab /> : <AskThread />}</Dock>
+      {rail && <TabsRail />}
     </div>
   )
 }

@@ -438,7 +438,7 @@ function Shell({ path }) {
   const reduced = prefs.motion === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
   // Every page but Home (which has its own chat): Ask sits in the layout in whichever placement is on (Settings › Preferences › Ask placement).
   // Home stays wrapped but off, so leaving a page with Ask open still unfolds the sidebar.
-  const asked = <AskFrame off={mod === 'hub'} prefs={prefs} mod={mod} inline={mod === 'bd' && (!parts[1] || parts[1] === 'prospect')} fold={(p) => { if ('collapsed' in p) markSidebarMorph(); setPrefs({ ...prefs, ...p }) }}>{scroll}</AskFrame>
+  const asked = <AskFrame home={mod === 'hub'} prefs={prefs} mod={mod} inline={mod === 'bd' && (!parts[1] || parts[1] === 'prospect')} fold={(p) => { if ('collapsed' in p) markSidebarMorph(); setPrefs({ ...prefs, ...p }) }}>{scroll}</AskFrame>
   const body = prefs.peek === 'docked' || prefs.assistant === 'docked'
     ? <div className={'nd-body' + (dock ? ' has-dock' : '')}>{asked}<DockPanel dock={dock} setDock={setDock} chat={chat} reduced={reduced} /></div>
     : asked

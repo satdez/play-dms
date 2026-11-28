@@ -70,3 +70,17 @@ html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }
 .b.sl-askp kbd.k { height: 18px; margin-left: 1px; border-radius: 99px; padding: 0 7px; }
 .b.sl-askp.on { background: color-mix(in oklab, var(--fg) 14%, transparent); }
 .chip.ak-sug { gap: 6px; }
+
+/* Home: the panel stays. It floats over Home and grows to fill it (same thread), or docks at the side with Home beside it. */
+.ak-body.home { position: relative; }
+.ak-body.home .ak-dock { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; }
+.ak-body.home.m-tabs .ak-dock { right: 44px; }
+.ak-body.home .ak-main { transition: padding-right .3s cubic-bezier(.32,.72,0,1); }
+.ak-body.home.side .ak-main { padding-right: 400px; }
+.ak-body.home.side.m-tabs .ak-main { padding-right: 380px; }
+.ak-body.home.side .hub-dock { display: none; }
+.ak-body.home.full .ak-dock { border-left: 0; }
+.ak-body.home.full .sl-ask-hd { border-bottom-color: transparent; }
+.ak-body.home.full .sl-ask-body { padding: 28px max(24px, calc(50% - 380px)) 24px; }
+.ak-body.home.full .sl-ask-in { width: auto; margin: 0 max(12px, calc(50% - 380px)) 20px; }
+html[data-motion='reduced'] .ak-body.home .ak-main { transition: none; }
