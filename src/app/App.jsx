@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Command } from 'cmdk'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import {
@@ -430,8 +431,9 @@ function Shell({ path }) {
   }
   return (
     <DockCtx.Provider value={dockCtx}><ExpCtx.Provider value={shellOf(exp)}>
-      <div className={'d' + (prefs.collapsed && prefs.sidebar === 'icons' ? ' no-side' : '')}>
+      <div className={'d' + (prefs.collapsed && prefs.sidebar === 'icons' ? ' no-side' : '') + (prefs.sideW ? ' sized' : '')} style={prefs.sideW ? { '--side-w': prefs.sideW + 'px' } : undefined}>
         <Sidebar role={role} switchRole={switchRole} path={path} look={look} open={navOpen} />
+        {!(prefs.collapsed && prefs.sidebar === 'icons') && <SideEdge look={look} />}
         {scrim}
         <main className={'d-main' + (mod === 'bd' ? ' has-tabbar' : '')}>
           <TopBar parts={parts} role={role} setCmd={setCmd} openNav={() => setNavOpen(true)} look={look} />
@@ -584,6 +586,85 @@ function CollapseBtn({ look, side }) {
         {c ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
       </button>
     </Tip>
+  )
+}
+
+/** The sidebar's right edge. Hovering shows the line and a hint at the pointer.
+   Click collapses or expands; drag resizes the wide shapes, and dragging far left collapses, far right expands.
+   The width is committed on release; while dragging it is written straight to --side-w so nothing re-renders. */
+const SIDE_MIN = 200, SIDE_MAX = 380
+function SideEdge({ look }) {
+  const { prefs, setPrefs } = look
+  const c = prefs.collapsed
+  const sizable = !c && prefs.sidebar !== 'icons' && prefs.sidebar !== 'rail'
+  const ref = useRef(null)
+  const timer = useRef()
+  const st = useRef(null) // { x0, w0, moved }
+  const dragged = useRef(false)
+  const [hint, setHint] = useState(null) // { x, y }
+  const [drag, setDrag] = useState(false)
+  const at = (y) => ({ x: ref.current.getBoundingClientRect().right + 6, y })
+  const hide = () => { clearTimeout(timer.current); setHint(null) }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(hide, [c])
+
+  const enter = (e) => {
+    if (e.pointerType === 'touch' || st.current) return
+    const y = e.clientY
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setHint(at(y)), 260)
+  }
+  const move = (e) => {
+    const s = st.current
+    if (!s) { if (hint) setHint(at(e.clientY)); else if (e.pointerType !== 'touch') { clearTimeout(timer.current); const y = e.clientY; timer.current = setTimeout(() => setHint(at(y)), 260) } return }
+    const dx = e.clientX - s.x0
+    if (!s.moved) {
+      if (Math.abs(dx) < 4) return
+      s.moved = true; hide(); setDrag(true); document.documentElement.classList.add('sb-dragging')
+    }
+    if (s.collapsed) { if (e.clientX > 150) { end(); dragged.current = true; setPrefs({ ...prefs, collapsed: false }) } return }
+    if (!s.sizable) return
+    if (e.clientX < 96) { end(); dragged.current = true; setPrefs({ ...prefs, collapsed: true }); return }
+    s.w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, s.w0 + dx)))
+    const shell = ref.current.parentElement
+    shell.classList.add('sized'); shell.style.setProperty('--side-w', s.w + 'px')
+  }
+  const end = () => {
+    const s = st.current
+    st.current = null
+    setDrag(false); document.documentElement.classList.remove('sb-dragging')
+    return s
+  }
+  const down = (e) => {
+    if (e.button !== 0) return
+    e.preventDefault() // no text selection or native link drag starting under the pointer
+    e.currentTarget.setPointerCapture(e.pointerId)
+    hide(); dragged.current = false
+    st.current = { x0: e.clientX, w0: ref.current.previousElementSibling?.getBoundingClientRect().width || 236, moved: false, collapsed: c, sizable }
+  }
+  const up = (e) => {
+    if (st.current && e.type === 'pointerup') move(e) // land exactly where the pointer was released
+    const s = end()
+    if (!s?.moved) return
+    dragged.current = true // swallow the click that follows a drag
+    if (s.w) setPrefs({ ...prefs, sideW: s.w })
+  }
+  const click = () => {
+    if (dragged.current) { dragged.current = false; return }
+    setPrefs({ ...prefs, collapsed: !c })
+  }
+
+  return (
+    <div ref={ref} className={'sb-edge' + (sizable ? ' sizable' : '') + (drag ? ' drag' : '')}>
+      <button type="button" className="sb-edge-h" aria-label={c ? 'Expand sidebar' : 'Collapse sidebar'}
+        onPointerEnter={enter} onPointerMove={move} onPointerLeave={() => { if (!st.current) hide() }}
+        onPointerDown={down} onMouseDown={(e) => e.preventDefault()} onPointerUp={up} onPointerCancel={up} onClick={click} />
+      {hint && createPortal(
+        <span className="tip tip-right sb-tip" style={{ left: hint.x, top: hint.y }}>
+          {sizable && <span className="sb-tip-r"><b>Drag</b> to resize</span>}
+          <span className="sb-tip-r"><b>Click</b> to {c ? 'expand' : 'collapse'}<span className="tip-k">{MOD + 'B'}</span></span>
+        </span>, document.body)}
+    </div>
   )
 }
 

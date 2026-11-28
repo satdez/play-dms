@@ -65,6 +65,20 @@ html[data-theme='dark'] .role-ic, html[data-style='ink'] .role-ic { color: var(-
 
 /* ───────── Main ───────── */
 .d-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); }
+/* Sidebar edge: a zero-width sibling on the seam. Hover shows the line (after a beat, so passing over it doesn't flash) and a hint at the pointer. */
+.sb-edge { position: relative; width: 0; flex: none; z-index: 6; }
+.sb-edge-h { position: absolute; top: 0; bottom: 0; left: -5px; width: 10px; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
+.sb-edge.sizable .sb-edge-h { cursor: col-resize; }
+.sb-edge-h::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 2px; background: color-mix(in oklab, var(--fg) 22%, transparent); opacity: 0; transition: opacity 150ms var(--ease-out); }
+.sb-edge-h:hover::after { opacity: 1; transition-delay: 120ms; }
+.sb-edge-h:focus-visible::after { opacity: 1; background: var(--focus, var(--fg)); }
+.sb-edge.drag .sb-edge-h::after { opacity: 1; transition: none; background: color-mix(in oklab, var(--fg) 40%, transparent); }
+html.sb-dragging, html.sb-dragging * { cursor: col-resize !important; user-select: none !important; }
+.tip.sb-tip { height: auto; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; }
+.sb-tip-r { display: inline-flex; align-items: center; gap: 6px; color: color-mix(in oklab, currentColor 72%, transparent); }
+.sb-tip-r b { font-weight: 600; color: var(--tip-fg, #fff); }
+.sb-tip-r .tip-k { margin-left: 4px; }
+@media (min-width: 961px) { html[data-variant='app'] .d.sized > .d-side:not(.sb-icons):not(.sb-rail) { width: var(--side-w); } }
 .d-top { height: 52px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 24px; }
 .d-crumb { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--muted); min-width: 0; }
 .d-crumb a:hover { color: var(--fg); }

@@ -9,6 +9,7 @@
   .d { height: 100dvh; }
 
   /* Drawer: the same sidebar, slid in from the left. Motion only on open/close. */
+  .sb-edge { display: none; }
   .m-menu { display: inline-grid; place-items: center; flex: none; margin-left: -6px; }
   .d-side, .vx-side {
     display: flex; position: fixed; z-index: 80; top: 0; bottom: 0; left: 0; width: min(288px, 84vw);
