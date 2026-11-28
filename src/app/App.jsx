@@ -345,7 +345,7 @@ function Shell({ path }) {
       if (e.altKey && e.key === '0') { e.preventDefault(); go('/hub'); return }
       if (e.altKey && /^[1-3]$/.test(e.key)) { e.preventDefault(); const t = seen()[+e.key - 1]; if (t) switchRole(t.id); return }
       if (e.altKey && e.code === 'KeyH') { e.preventDefault(); const i = HOME_LAYOUTS.findIndex((x) => x.value === prefs.home); setPrefs({ ...prefs, home: HOME_LAYOUTS[(i + 1) % HOME_LAYOUTS.length].value }); go('/hub'); return }
-      if (e.altKey && e.code === 'KeyA') { e.preventDefault(); const i = ASK_MODES.findIndex((x) => x.value === (prefs.ask || 'room')); const n = ASK_MODES[(i + 1) % ASK_MODES.length]; setPrefs({ ...prefs, ask: n.value }); toast('Ask · ' + n.label, { description: n.tip }); return }
+      if (e.altKey && e.code === 'KeyA') { e.preventDefault(); const i = ASK_MODES.findIndex((x) => x.value === (prefs.ask || 'room')); const n = ASK_MODES[(i + 1) % ASK_MODES.length]; setPrefs({ ...prefs, ask: n.value }); toast('Agent · ' + n.label, { description: n.tip }); return }
       if (e.altKey && e.code === 'KeyE') { e.preventDefault(); setExp((s) => EXPERIENCES[(EXPERIENCES.findIndex((x) => x.id === s) + 1) % EXPERIENCES.length].id); return }
       if (e.altKey && e.code === 'KeyS') { e.preventDefault(); setStyle((s) => STYLES[(STYLES.findIndex((x) => x.id === s) + 1) % STYLES.length].id); return }
       if (e.altKey && e.code === 'KeyP') { e.preventDefault(); const i = PRESETS.findIndex((p) => p.id === presetOf(tune)?.id); setTune({ ...tune, ...PRESETS[style === 'pop' ? (i + 1) % PRESETS.length : Math.max(i, 0)].v }); return }

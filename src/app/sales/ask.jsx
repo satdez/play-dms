@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { MessageCircleQuestion, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { Bot, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
 import { useStore } from '../store'
 import { Tip, EASE, DRAWER, MOD } from '../../shared/motion'
 import { BrandLogo } from '../../shared/brands'
@@ -21,11 +21,11 @@ import { RoleIcon } from '../ui'
 
 /* ───────── Placements ───────── */
 export const ASK_MODES = [
-  { value: 'sheet', label: 'Sheet', tip: 'Today: slides over the page and dims it' },
+  { value: 'sheet', label: 'Sheet', tip: 'The old overlay: slides over the page and dims it' },
   { value: 'room', label: 'Make room', tip: 'Docks beside the page; the sidebar folds to icons and the filter panel to chips while it is open' },
   { value: 'slot', label: 'Shared', tip: 'Lives in the filter panel as a second tab; no new column' },
-  { value: 'tabs', label: 'Side tabs', tip: 'A slim rail on the right, always there: Ask and To-dos' },
-  { value: 'bar', label: 'Ask bar', tip: 'A prompt on the page above the results; answers push the list down' },
+  { value: 'tabs', label: 'Side tabs', tip: 'A slim rail on the right, always there: Agent and To-dos' },
+  { value: 'bar', label: 'Inline bar', tip: 'A prompt on the page above the results; answers push the list down' },
   { value: 'foot', label: 'Bottom', tip: 'A prompt at the foot of the page; answers open in a lower pane' },
 ]
 const MODES = ASK_MODES.map((m) => m.value)
@@ -143,8 +143,8 @@ export function AskMsgs({ close = askClose, last }) {
   )
 }
 
-const PLACEHOLDER = { bd: 'Ask about prospects, a brand or the pipeline', pod: 'Ask about campaigns, links, creators', finance: 'Ask about invoices and payments', todo: 'Ask about your to-dos, campaigns, invoices' }
-const placeholderFor = (mod) => PLACEHOLDER[mod] || 'Ask about campaigns, invoices, pipeline'
+const PLACEHOLDER = { bd: 'Find prospects, check a brand, hand over a task', pod: 'Check campaigns, chase links, hand over a task', finance: 'Check invoices, line up payouts, hand over a task', todo: 'Work through your to-dos, or hand one over' }
+const placeholderFor = (mod) => PLACEHOLDER[mod] || 'Ask, or hand over a task'
 
 /** Starters follow the page: BD gets brand and prospect questions; elsewhere this workspace's KPIs come first. */
 export function AskEmpty() {
@@ -152,14 +152,14 @@ export function AskEmpty() {
   const mods = modsOf()
   if (mod === 'bd' && mods.includes('bd')) return (
     <div className="sl-ask-empty">
-      <div className="sl-ask-et">Ask about any brand</div>
+      <div className="sl-ask-et">What needs doing?</div>
       <div className="sl-ask-sug">{SUGGEST.map((x) => <button key={x} className="chip" onClick={() => askQ(x)}>{x}</button>)}</div>
     </div>
   )
   const order = mods.includes(mod) ? [mod, ...mods.filter((x) => x !== mod)] : mods
   return (
     <div className="sl-ask-empty">
-      <div className="sl-ask-et">Ask anything</div>
+      <div className="sl-ask-et">What needs doing?</div>
       <div className="sl-ask-sug">{suggestFor(order).map((k) => <button key={k.mod + k.id} className="chip ak-sug" onClick={() => askQ(k.q)}><RoleIcon role={k.mod} size={14} />{k.q}</button>)}</div>
     </div>
   )
@@ -175,7 +175,7 @@ export function AskInput({ autoFocus = true, placeholder: ph, className = '', on
     <form className={'sl-ask-in ' + className} onSubmit={(e) => { e.preventDefault(); askQ(q); setQ('') }}>
       <input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
         onKeyDown={(e) => { if (e.key === 'Escape' && onEscape) { e.stopPropagation(); onEscape() } }} />
-      <button className="b ink icon sm" type="submit" disabled={!q.trim()} aria-label="Ask"><ArrowUp size={14} /></button>
+      <button className="b ink icon sm" type="submit" disabled={!q.trim()} aria-label="Send"><ArrowUp size={14} /></button>
     </form>
   )
 }
@@ -183,11 +183,11 @@ export function AskInput({ autoFocus = true, placeholder: ph, className = '', on
 /** Placement is a preference; App listens and saves it. */
 export const setAskPref = (v) => window.dispatchEvent(new CustomEvent('ask:mode', { detail: v }))
 
-export function AskHead({ onClose = askClose, title = 'Ask' }) {
+export function AskHead({ onClose = askClose, title = 'Agent' }) {
   const { thread } = useAsk()
   return (
     <div className="sl-ask-hd">
-      <MessageCircleQuestion size={16} className="mute" />
+      <Bot size={16} className="mute" />
       <b className="grow">{title}</b>
       {thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
       
@@ -225,7 +225,7 @@ export function AskSheet() {
       {on && (
         <>
           <motion.div className="sl-ask-scrim" onClick={askClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
-          <motion.aside className="sl-ask" role="dialog" aria-label="Ask" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%', transition: { duration: 0.2, ease: EASE } }} transition={{ duration: 0.32, ease: DRAWER }}>
+          <motion.aside className="sl-ask" role="dialog" aria-label="Agent" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%', transition: { duration: 0.2, ease: EASE } }} transition={{ duration: 0.32, ease: DRAWER }}>
             <AskThread closeOnGo />
           </motion.aside>
         </>
@@ -241,9 +241,9 @@ export function AskButton() {
   // The Ask bar, the Bottom prompt and the Side tabs rail are already on screen; the button stays as the shortcut's home.
   const on = open && mode !== 'sheet'
   return (
-    <Tip label="Ask about any brand or prospect">
-      <button className={'b sm sl-askp' + (on ? ' on' : '')} aria-pressed={on} onClick={askToggle} aria-label="Ask">
-        <MessageCircleQuestion size={15} /><span>Ask</span><kbd className="k m-hide">{MOD + 'J'}</kbd>
+    <Tip label="Checks, drafts and runs tasks with you">
+      <button className={'b sm sl-askp' + (on ? ' on' : '')} aria-pressed={on} onClick={askToggle} aria-label="Agent">
+        <Bot size={15} /><span>Agent</span><kbd className="k m-hide">{MOD + 'J'}</kbd>
       </button>
     </Tip>
   )
@@ -255,7 +255,7 @@ function Dock({ on, w = 400, children, className = '' }) {
   return (
     <AnimatePresence initial={false}>
       {on && (
-        <motion.aside key="ak" className={'ak-dock ' + className} aria-label="Ask" initial={{ width: 0 }} animate={{ width: w }} exit={{ width: 0, transition: t }} transition={t}>
+        <motion.aside key="ak" className={'ak-dock ' + className} aria-label="Agent" initial={{ width: 0 }} animate={{ width: w }} exit={{ width: 0, transition: t }} transition={t}>
           <div className="ak-dock-in" style={{ width: w }}>{children}</div>
         </motion.aside>
       )}
@@ -264,7 +264,7 @@ function Dock({ on, w = 400, children, className = '' }) {
 }
 
 /* ───────── 4 · Side tabs ───────── */
-const TABS = [{ id: 'ask', label: 'Ask', icon: MessageCircleQuestion }, { id: 'todo', label: 'To-dos', icon: ListChecks }]
+const TABS = [{ id: 'ask', label: 'Agent', icon: Bot }, { id: 'todo', label: 'To-dos', icon: ListChecks }]
 function TabsRail() {
   const { open, tab } = useAsk()
   const s = useStore()
@@ -308,7 +308,7 @@ export function AskInline() {
   return (
     <section className={'ak-bar' + (show ? ' open' : '')}>
       <div className="ak-bar-row">
-        <MessageCircleQuestion size={15} className="mute" />
+        <Bot size={15} className="mute" />
         <AskInput autoFocus={false} className="ak-bar-in" onEscape={askClose} />
         {thread.length > 0 && !open && <button className="b sm ghost" onClick={() => askSet({ open: true })}>Last answer</button>}
         {show && <><Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [], open: false })} aria-label="New chat"><Plus size={15} /></button></Tip><Tip label="Fold" kbd="Esc"><button className="b ghost icon sm" onClick={askClose} aria-label="Fold"><X size={15} /></button></Tip></>}

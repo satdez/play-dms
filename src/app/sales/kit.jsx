@@ -407,10 +407,10 @@ export function FilterFrame({ children, className = '' }) {
   const pick = (v) => { if (v === 'ask') askSet({ open: true, tab: 'ask' }); else { if (bdFilters() !== 'panel') setFilterMode('panel'); askSet({ open: false }) } }
   return (
     <div className={'bdv-wp ' + className + (right ? ' right' : '') + (asking ? ' asking' : '')} style={{ '--fpw': (asking ? Math.max(w, 380) : w) + 'px' }}>
-      <aside className={'bdv-fp' + (slot ? ' ak-slot' : '')} aria-label={asking ? 'Ask' : 'Filters'} onContextMenu={(e) => { if (asking || e.target.closest('input, textarea')) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
+      <aside className={'bdv-fp' + (slot ? ' ak-slot' : '')} aria-label={asking ? 'Agent' : 'Filters'} onContextMenu={(e) => { if (asking || e.target.closest('input, textarea')) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }}>
         {slot && (
           <div className="ak-slot-tabs">
-            <Tabs id="ak-slot" value={asking ? 'ask' : 'filters'} onChange={pick} options={[{ value: 'filters', label: 'Filters', count: activeCount(f) || null }, { value: 'ask', label: 'Ask' }]} />
+            <Tabs id="ak-slot" value={asking ? 'ask' : 'filters'} onChange={pick} options={[{ value: 'filters', label: 'Filters', count: activeCount(f) || null }, { value: 'ask', label: 'Agent' }]} />
             <span className="grow" />
             {asking && ak.thread.length > 0 && <Tip label="New chat"><button className="b ghost icon sm" onClick={() => askSet({ thread: [] })} aria-label="New chat"><Plus size={15} /></button></Tip>}
           </div>
