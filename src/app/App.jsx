@@ -333,8 +333,8 @@ function Shell({ path }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd((o) => !o); return }
       if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); go('/settings'); return }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'j' && prefs.assistant === 'docked') { e.preventDefault(); setDock((d) => (d?.kind === 'assistant' ? null : { kind: 'assistant' })); return }
-      // ⌘B / Ctrl+B collapses the sidebar (list ⇄ board moved to ⇧⌘B). Instant: keyboard actions never animate.
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && exp !== 'vercel') { e.preventDefault(); setPrefs({ ...prefs, collapsed: !prefs.collapsed }); return }
+      // ⌘B / Ctrl+B collapses the sidebar (list ⇄ board moved to ⇧⌘B). It morphs like the mouse toggles (Linear does the same).
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && exp !== 'vercel') { e.preventDefault(); markSidebarMorph(); setPrefs({ ...prefs, collapsed: !prefs.collapsed }); return }
       if (typing || e.metaKey || e.ctrlKey) return
       if (e.altKey && e.key === '0') { e.preventDefault(); go('/hub'); return }
       if (e.altKey && /^[1-3]$/.test(e.key)) { e.preventDefault(); const t = seen()[+e.key - 1]; if (t) switchRole(t.id); return }
@@ -350,7 +350,7 @@ function Shell({ path }) {
     return () => window.removeEventListener('keydown', on, true)
   }) // re-bind each render; cheap and keeps role fresh
 
-  // Sidebar collapse/expand morph (mouse only; ⌘B stays instant). The new sidebar mounts at its final width so nothing
+  // Sidebar collapse/expand morph (mouse and ⌘B). The new sidebar mounts at its final width so nothing
   // inside it reflows; the page panel slides from where its left edge was via a margin on the sidebar, and the new
   // content fades up underneath. Measured from the panel's live edge, so a toggle mid-flight continues from there.
   useLayoutEffect(() => {

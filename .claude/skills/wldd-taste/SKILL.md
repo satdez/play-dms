@@ -39,6 +39,7 @@ Design for **this product's workflows**. Take restraint, density and motion qual
 - Never scale from 0; start at ≥0.93. Popovers scale from their trigger's corner (`transformOrigin`).
 - Buttons press to `scale(.97)`.
 - Keyboard actions are instant. Mouse actions get the morph.
+  - Exception: collapsing/expanding the sidebar morphs on MOD+B too, like Linear (the page panel slides, 260ms).
 - **Sidebar navigation never animates.** The active item is an instant filled background, like Linear: no sliding pill and no layoutId. A sliding indicator is fine inside a page (segments, tabs), never for app-level navigation.
 - Blur at 2px bridges crossfades (`<Swap>`).
 - Use delight for rare, high-stakes moments (paying vendors, converting a deal). Use subtle touches for frequent actions.
