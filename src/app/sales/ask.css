@@ -1,4 +1,4 @@
-/* Ask placements (sales/ask.jsx). Sheet styles stay in sales.css; these are the in-layout ones. */
+/* Agent placements (sales/ask.jsx; "Ask" in code). Sheet styles stay in sales.css; these are the in-layout ones. */
 
 /* Frame: page column + optional dock + optional rail */
 .ak-body { flex: 1; min-height: 0; display: flex; }
@@ -36,7 +36,7 @@
 .ak-bar-row { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 6px 4px 14px; }
 .ak-bar-row > svg { flex: none; }
 .sl-ask-in.ak-bar-in, .sl-ask-in.ak-bar-in:focus-within { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 4px; background: none; box-shadow: none; border: 0; border-radius: 0; }
-.ak-bar-in input { font-size: 14px; }
+.ak-bar-in textarea { font-size: 14px; }
 .ak-bar-ans { overflow: hidden; border-top: 1px solid var(--line); }
 .ak-bar-scroll { max-height: 46vh; overflow: auto; padding: 14px 16px 16px; overscroll-behavior: contain; }
 .ak-bar-more { padding: 8px 16px 10px; border-top: 1px solid var(--line); }
@@ -54,6 +54,7 @@
 
 /* Filter answers: what Ask understood, the counts, and one verb */
 .ak-fa-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ak-fa-chips .chip { gap: 5px; }
 .ak-fa-n { margin: 10px 0 8px; color: var(--muted); font-size: 12.5px; }
 .ak-fa-n b { color: var(--fg); font-weight: 600; }
 .ak-fa-co { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 4px; }
@@ -84,3 +85,23 @@ html:has(.ak-body.m-foot) .tour-dock { bottom: 72px; }
 .ak-body.home.full .sl-ask-body { padding: 28px max(24px, calc(50% - 380px)) 24px; }
 .ak-body.home.full .sl-ask-in { width: auto; margin: 0 max(12px, calc(50% - 380px)) 20px; }
 html[data-motion='reduced'] .ak-body.home .ak-main { transition: none; }
+
+/* Composer: a growing textarea; Enter sends, Shift+Enter breaks the line */
+.sl-ask-in.ak-comp { align-items: flex-end; gap: 8px; cursor: text; }
+.ak-comp textarea { flex: 1; min-width: 0; display: block; resize: none; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: 14px; line-height: 20px; padding: 6px 0; max-height: 180px; overflow-y: auto; scrollbar-width: thin; }
+.ak-comp textarea::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
+html[data-variant='app'] .ak-comp textarea:focus-visible { outline: none; }
+.ak-comp .tipw { flex: none; }
+.ak-send { flex: none; width: 30px; height: 30px; border-radius: 9px; }
+
+/* Messages */
+.ak-msgs { position: relative; }
+.ak-me { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-bottom: 10px; }
+.ak-me .sl-ask-q { margin: 0; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ak-edit { opacity: 0; transition: opacity .15s; }
+.ak-acts { display: flex; gap: 2px; margin-top: 6px; margin-left: -6px; opacity: 0; transition: opacity .15s; }
+.sl-ask-m:hover .ak-acts, .sl-ask-m:hover .ak-edit, .ak-acts:focus-within, .ak-me:focus-within .ak-edit { opacity: 1; }
+@media (hover: none) { .ak-acts, .ak-edit { opacity: 1; } }
+.ak-stopped { margin-top: 2px; }
+.ak-latest { position: sticky; bottom: 4px; left: 50%; display: flex; margin: 8px auto 0; gap: 5px; border-radius: 99px; box-shadow: var(--shadow-pop); background: var(--pop, var(--surface)); }
+.ak-miss-h { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }

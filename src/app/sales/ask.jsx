@@ -1,16 +1,16 @@
 // Ask, placed six ways (Settings › Preferences › Ask placement · Alt+A cycles · ?ask=room).
 // One thread lives here, so switching placement mid-conversation keeps it.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bot, PanelRight, Maximize2, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal } from 'lucide-react'
+import { Bot, PanelRight, Maximize2, X, ArrowUp, Plus, Check, ListChecks, SlidersHorizontal, Square, Copy, RotateCcw, Pencil, ArrowDown, HelpCircle } from 'lucide-react'
 import { useStore } from '../store'
 import { Tip, EASE, DRAWER, MOD } from '../../shared/motion'
 import { BrandLogo } from '../../shared/brands'
 import { Wldd } from '../../loaders/Wldd'
 import { AskAnswer } from './ui'
 import { useProspect } from './kit'
-import { FILTERS, optsOf, run, describe } from './prospect'
+import { FILTERS, optsOf, run } from './prospect'
 import { brandIn } from './state'
 import { F_EMPTY } from './data'
 import { TodoRow, Composer, openMine } from '../todo/ui'
@@ -39,20 +39,33 @@ const initMode = () => {
 }
 
 /* ───────── Store ───────── */
-let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0, mod: 'bd', side: false }
+let S = { open: false, mode: initMode(), thread: [], tab: 'ask', hosts: 0, mod: 'bd', side: false, draft: '' }
 const subs = new Set()
 const emit = () => subs.forEach((f) => f())
 export const askSet = (p) => { S = { ...S, ...(typeof p === 'function' ? p(S) : p) }; emit() }
 export const useAsk = () => useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb) }, () => S)
 export const askMode = () => S.mode
 const reduced = () => document.documentElement.dataset.motion === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+const timers = new Map()
 export function askQ(text) {
   const t = text.trim()
-  if (!t) return
+  if (!t || S.thread.some((m) => m.busy)) return
   const id = Math.random().toString(36).slice(2)
   askSet((s) => ({ open: true, tab: 'ask', thread: [...s.thread, { id, q: t, busy: true, mod: s.mod }] })) // an answer keeps the page it was asked on
-  setTimeout(() => askSet((s) => ({ thread: s.thread.map((x) => (x.id === id ? { ...x, busy: false } : x)) })), reduced() ? 150 : 900)
+  timers.set(id, setTimeout(() => { timers.delete(id); askSet((s) => ({ thread: s.thread.map((x) => (x.id === id ? { ...x, busy: false } : x)) })) }, reduced() ? 150 : 900))
 }
+const focusBox = () => setTimeout(() => window.dispatchEvent(new Event('ask:focus')), 0)
+/** Stop: the pending answer is dropped and marked, and the question goes back into the box to edit. */
+export function askStop() {
+  const m = S.thread.find((x) => x.busy)
+  if (!m) return
+  clearTimeout(timers.get(m.id)); timers.delete(m.id)
+  askSet((s) => ({ draft: s.draft || m.q, thread: s.thread.map((x) => (x.id === m.id ? { ...x, busy: false, stopped: true } : x)) }))
+  focusBox()
+}
+/** Edit a question: it goes back into the box, and it and everything after it are dropped. */
+const askEdit = (m) => { askSet((s) => ({ draft: m.q, thread: s.thread.slice(0, s.thread.findIndex((x) => x.id === m.id)) })); focusBox() }
+const askRetry = (m) => { askSet((s) => ({ thread: s.thread.filter((x) => x.id !== m.id) })); askQ(m.q) }
 export const askClose = () => askSet({ open: false })
 /** The top-bar button and MOD+J: open, or close if already open (the sheet closes itself). */
 export const askToggle = () => askSet((s) => ({ open: !(s.open && s.tab === 'ask'), tab: 'ask' }))
@@ -63,6 +76,24 @@ export const useSlotHost = (on) => useEffect(() => { if (!on) return; askSet((s)
 const FILTERABLE = ['funding', 'cat', 'city', 'kind', 'rel', 'role', 'dept', 'relevance']
 const RECENCY = [[/\b(today|last day)\b/i, '1d'], [/\b(this|last) week\b/i, '7d'], [/\b(two|2) weeks\b/i, '14d'], [/\b(this|last) month\b/i, '30d']]
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Team-size buckets the Employees filter has. "500-1000 emps" picks every bucket the range overlaps. */
+const SIZES = [['1-50', 1, 50], ['50-200', 50, 200], ['200-1000', 200, 1000], ['1000-5000', 1000, 5000], ['5000+', 5000, 1e9]]
+const num = (x) => { const m = String(x).toLowerCase().replace(/,/g, '').match(/^(\d+(?:\.\d+)?)(k?)$/); return m ? +m[1] * (m[2] ? 1000 : 1) : NaN }
+const STAFF = '(?:emps?|employees|people|staff|headcount|team)'
+function sizeFrom(text) {
+  const t = text.replace(/[–—]/g, '-')
+  let lo, hi
+  let m = t.match(new RegExp('(\\d[\\d,.]*k?)\\s*(?:-|to)\\s*(\\d[\\d,.]*k?)\\s*' + STAFF, 'i')) || t.match(new RegExp(STAFF + '\\s*(?:of|between)?\\s*(\\d[\\d,.]*k?)\\s*(?:-|to|and)\\s*(\\d[\\d,.]*k?)', 'i'))
+  if (m) { lo = num(m[1]); hi = num(m[2]) }
+  else if ((m = t.match(new RegExp('(?:over|more than|above|at least)\\s*(\\d[\\d,.]*k?)\\s*' + STAFF, 'i')) || t.match(new RegExp('(\\d[\\d,.]*k?)\\s*\\+\\s*' + STAFF, 'i')))) { lo = num(m[1]); hi = 1e9 }
+  else if ((m = t.match(new RegExp('(?:under|less than|below|fewer than)\\s*(\\d[\\d,.]*k?)\\s*' + STAFF, 'i')))) { lo = 1; hi = num(m[1]) }
+  if (!(lo >= 0) || !(hi > 0)) return null
+  if (lo > hi) [lo, hi] = [hi, lo]
+  const hit = SIZES.filter(([, a, b]) => lo < b && hi > a).map(([k]) => k)
+  return hit.length ? hit : null
+}
+const ROLE_WORDS = [[/\b(cxos?|cmos?|ceos?|coos?|cfos?|founders?|chief)\b/i, 'CXO'], [/\bheads? of\b/i, 'Head'], [/\bmanagers?\b/i, 'Manager']]
+
 /** "Series B beauty brands in Mumbai this week" → the same filter the panel would build. Null when nothing matches. */
 export function filtersFrom(text, st) {
   const f = {}
@@ -73,6 +104,10 @@ export function filtersFrom(text, st) {
     if (hit.length) { f[id] = hit.map(([k]) => k); n++ }
   }
   for (const [re, v] of RECENCY) if (re.test(text)) { f.recency = v; n++; break }
+  const size = sizeFrom(text)
+  if (size) { f.size = size; n++ }
+  const roles = ROLE_WORDS.filter(([re]) => re.test(text)).map(([, k]) => k)
+  if (roles.length) { f.role = [...new Set([...(f.role || []), ...roles])]; n++ }
   return n ? f : null
 }
 
@@ -91,7 +126,7 @@ function FilterAnswer({ f }) {
   const applied = JSON.stringify({ ...F_EMPTY, ...cur }) === JSON.stringify(q)
   return (
     <div className="sl-ans ak-fa">
-      <div className="ak-fa-chips">{describe({ ...F_EMPTY, ...f }).split(' · ').map((x) => <span key={x} className="chip">{x}</span>)}</div>
+      <div className="ak-fa-chips">{Object.entries(f).map(([id, v]) => { const def = FILTERS.find((d) => d.id === id); const opts = optsOf(def, st); const vals = (Array.isArray(v) ? v : [v]).map((k) => opts.find((o) => o[0] === k)?.[1] || k); return <span key={id} className="chip"><span className="mute">{def.label}</span>{vals.join(', ')}</span> })}</div>
       <div className="ak-fa-n num"><b>{res.signals.length}</b> signals · <b>{res.companies.length}</b> companies · <b>{res.people.length}</b> people</div>
       {top.length > 0 && <div className="ak-fa-co">{top.map(({ c }) => <span key={c.id} className="ak-fa-c"><BrandLogo name={c.name} size={18} radius={5} />{c.name}</span>)}</div>}
       <div className="sl-ans-a">
@@ -105,7 +140,21 @@ function FilterAnswer({ f }) {
 /** The workspaces this person can open: Ask answers across all of them, wherever it is asked. */
 const modsOf = () => ROLES.filter((r) => view().roles.includes(r.id)).map((r) => r.id)
 
-/** Brand → brand card (BD). On a BD page, filter-shaped → filters. Else the Home chat's KPI engine; a miss in BD is an honest Unknown brand. */
+/** A short, name-like question ("Licious", "What about Mokobara?") can be an unknown brand; a sentence with a verb can't. */
+const ASKY = /\b(search|find|show|list|get|give|which|how|why|when|companies|company|brands|people|prospects|leads|with|where|all|me|please|can|could|do|does|should)\b/i
+const nameLike = (t) => t.replace(/[?.!]/g, '').trim().split(/\s+/).length <= 4 && !ASKY.test(t.replace(/^(what|who)( do we know)?( about)?/i, ''))
+
+function Miss() {
+  return (
+    <div className="sl-ans ak-miss">
+      <div className="ak-miss-h"><HelpCircle size={15} className="mute" /><b>Not sure</b></div>
+      <div className="mute xs">Try a brand, a filter like “Series B beauty, 200–1000 employees”, or a number like “Open pipeline”.</div>
+    </div>
+  )
+}
+
+/** Brand → brand card (BD). Filter-shaped → filters (on BD, or anywhere when it names companies or people). Else the Home chat's KPI engine.
+    A name-like miss is an honest Unknown brand; anything else is Not sure, never a made-up record. */
 function Reply({ m, close }) {
   const s = useStore()
   const st = s.sales
@@ -113,37 +162,72 @@ function Reply({ m, close }) {
   const mods = modsOf()
   const bd = mods.includes('bd')
   if (bd && brandIn(m.q)) return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
-  const f = bd && mod === 'bd' && filtersFrom(m.q, st)
+  const f = bd && (mod === 'bd' || /\b(compan|brand|prospect|signal|people|lead)/i.test(m.q)) && filtersFrom(m.q, st)
   if (f) return <FilterAnswer f={f} />
   const ref = refFor(m.q, null, mods)
-  if (ref !== 'miss' || !bd) return <div className="sl-ans"><Answer a={resolve(ref, mods, s)} ask={(t) => askQ(t)} suggest={suggestFor(mods)} /></div>
-  return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
+  if (ref !== 'miss') return <div className="sl-ans"><Answer a={resolve(ref, mods, s)} ask={(t) => askQ(t)} suggest={suggestFor(mods)} /></div>
+  if (bd && nameLike(m.q)) return <AskAnswer text={m.q} st={st} s={s} ask={askQ} close={close} />
+  return <Miss />
 }
 
-/** Messages only. `last` shows just the newest exchange (the Ask bar). */
-export function AskMsgs({ close = askClose, last }) {
-  const { thread } = useAsk()
-  const end = useRef(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [thread])
-  const list = last ? thread.slice(-1) : thread
+/** One answer's actions: copy what it says, or ask again. Shown on hover (always on touch). */
+function MsgActs({ m, box }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => { navigator.clipboard?.writeText((box.current?.innerText || '').trim()); setCopied(true); setTimeout(() => setCopied(false), 1200) }
   return (
-    <>
-      {list.map((m) => (
-        <div key={m.id} className="sl-ask-m">
-          <div className="sl-ask-q">{m.q}</div>
-          {m.busy ? <div className="sl-ask-think" role="status" aria-label="Thinking"><Wldd mode="cycle" size={26} tight label="Thinking" /></div> : (
-            <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }}>
-              <Reply m={m} close={close} />
-            </motion.div>
-          )}
-        </div>
-      ))}
-      <div ref={end} />
-    </>
+    <div className="ak-acts">
+      <Tip label={copied ? 'Copied' : 'Copy'}><button className="b ghost icon sm" onClick={copy} aria-label="Copy">{copied ? <Check size={13} /> : <Copy size={13} />}</button></Tip>
+      <Tip label="Retry"><button className="b ghost icon sm" onClick={() => askRetry(m)} aria-label="Retry"><RotateCcw size={13} /></button></Tip>
+    </div>
+  )
+}
+function Msg({ m, close, latest }) {
+  const box = useRef(null)
+  return (
+    <div className="sl-ask-m">
+      <div className="ak-me">
+        {!m.busy && <Tip label="Edit"><button className="b ghost icon sm ak-edit" onClick={() => askEdit(m)} aria-label="Edit question"><Pencil size={12} /></button></Tip>}
+        <div className="sl-ask-q">{m.q}</div>
+      </div>
+      {m.busy ? <div className="sl-ask-think" role="status" aria-label="Thinking"><Wldd mode="cycle" size={26} tight label="Thinking" /></div>
+        : m.stopped ? <div className="mute xs ak-stopped">Stopped</div> : (
+        <motion.div initial={latest ? { opacity: 0, y: 4 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE }}>
+          <div ref={box}><Reply m={m} close={close} /></div>
+          <MsgActs m={m} box={box} />
+        </motion.div>
+      )}
+    </div>
   )
 }
 
-const PLACEHOLDER = { bd: 'Find prospects, check a brand, hand over a task', pod: 'Check campaigns, chase links, hand over a task', finance: 'Check invoices, line up payouts, hand over a task', todo: 'Work through your to-dos, or hand one over' }
+/** Messages only. `last` shows just the newest exchange (the Inline bar).
+    Follows new messages while you're at the bottom; scrolled up, a Latest button brings you back. */
+export function AskMsgs({ close = askClose, last }) {
+  const { thread } = useAsk()
+  const top = useRef(null)
+  const pinned = useRef(true)
+  const [away, setAway] = useState(false)
+  const sc = () => top.current?.closest('.sl-ask-body, .ak-bar-scroll')
+  const toEnd = (smooth) => { const el = sc(); if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduced() ? 'smooth' : 'auto' }) }
+  useEffect(() => {
+    const el = sc()
+    if (!el) return
+    const on = () => { pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAway(!pinned.current) }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
+  const asking = thread[thread.length - 1]?.busy
+  useLayoutEffect(() => { if (asking || pinned.current) toEnd(false) }, [thread]) // eslint-disable-line react-hooks/exhaustive-deps
+  const list = last ? thread.slice(-1) : thread
+  return (
+    <div ref={top} className="ak-msgs">
+      {list.map((m, i) => <Msg key={m.id} m={m} close={close} latest={i === list.length - 1} />)}
+      {away && !last && <button className="b sm ak-latest" onClick={() => toEnd(true)}><ArrowDown size={13} />Latest</button>}
+    </div>
+  )
+}
+
+const PLACEHOLDER = { bd: 'Find prospects or hand over a task', pod: 'Check campaigns or hand over a task', finance: 'Check invoices or hand over a task', todo: 'Work through your to-dos' }
 const placeholderFor = (mod) => PLACEHOLDER[mod] || 'Ask, or hand over a task'
 
 /** Starters follow the page: BD gets brand and prospect questions; elsewhere this workspace's KPIs come first. */
@@ -165,17 +249,35 @@ export function AskEmpty() {
   )
 }
 
+/** The composer. Enter sends, Shift+Enter breaks the line, the box grows to about 8 lines then scrolls.
+    Up in an empty box brings back your last question; Esc stops a pending answer. The draft survives placement switches. */
 export function AskInput({ autoFocus = true, placeholder: ph, className = '', onEscape }) {
-  const { mod } = useAsk()
+  const { mod, draft, thread } = useAsk()
   const placeholder = ph || placeholderFor(mod)
-  const [q, setQ] = useState('')
-  const inp = useRef(null)
-  useEffect(() => { if (autoFocus && !window.matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.current?.focus({ preventScroll: true }), 30) }, [autoFocus])
+  const busy = thread.some((m) => m.busy)
+  const box = useRef(null)
+  const fit = () => { const el = box.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 180) + 'px' }
+  useLayoutEffect(fit, [draft])
+  const focus = () => { const el = box.current; if (!el || window.matchMedia('(pointer: coarse)').matches) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length) }
+  useEffect(() => { if (autoFocus) setTimeout(focus, 30) }, [autoFocus]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.addEventListener('ask:focus', focus); return () => window.removeEventListener('ask:focus', focus) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const send = () => { if (!draft.trim() || busy) return; askQ(draft); askSet({ draft: '' }) }
+  const key = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); return }
+    if (e.key === 'ArrowUp' && !draft) { const q = [...thread].reverse().find((m) => m.q)?.q; if (q) { e.preventDefault(); askSet({ draft: q }); setTimeout(focus, 0) } return }
+    if (e.key === 'Escape') {
+      if (busy) { e.stopPropagation(); askStop(); return }
+      if (onEscape) { e.stopPropagation(); onEscape() }
+    }
+  }
   return (
-    <form className={'sl-ask-in ' + className} onSubmit={(e) => { e.preventDefault(); askQ(q); setQ('') }}>
-      <input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
-        onKeyDown={(e) => { if (e.key === 'Escape' && onEscape) { e.stopPropagation(); onEscape() } }} />
-      <button className="b ink icon sm" type="submit" disabled={!q.trim()} aria-label="Send"><ArrowUp size={14} /></button>
+    <form className={'sl-ask-in ak-comp ' + className} onSubmit={(e) => { e.preventDefault(); send() }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focus() } }}>
+      <textarea ref={box} rows={1} value={draft} placeholder={placeholder} aria-label={placeholder} enterKeyHint="send"
+        onChange={(e) => askSet({ draft: e.target.value })} onKeyDown={key} />
+      {busy
+        ? <Tip label="Stop" kbd="Esc"><button type="button" className="b icon sm ak-send" onClick={askStop} aria-label="Stop"><Square size={10} fill="currentColor" /></button></Tip>
+        : <Tip label="Send" kbd="Enter"><button type="submit" className="b ink icon sm ak-send" disabled={!draft.trim()} aria-label="Send"><ArrowUp size={14} /></button></Tip>}
     </form>
   )
 }
