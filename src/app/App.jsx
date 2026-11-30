@@ -113,6 +113,19 @@ const BdGlyph = ({ id }) => (
 )
 const read = (k, d) => { try { return localStorage.getItem(k) || d } catch { return d } }
 
+/** One-time look reset: bump LOOK_RESET to put every browser back on the default theme once.
+    Clears light/dark, style, experience, Pop tune and the appearance prefs; work data and layout choices stay. */
+const LOOK_RESET = '1'
+try {
+  if (localStorage.getItem('wldd-look-reset') !== LOOK_RESET) {
+    ;['wldd-theme', 'wldd-style', 'wldd-exp', 'wldd-pop'].forEach((k) => localStorage.removeItem(k))
+    const p = JSON.parse(localStorage.getItem('wldd-prefs') || '{}')
+    ;['font', 'accent', 'density', 'motion', 'noirHl', 'noirCanvas', 'noirGrid'].forEach((k) => delete p[k])
+    localStorage.setItem('wldd-prefs', JSON.stringify(p))
+    localStorage.setItem('wldd-look-reset', LOOK_RESET)
+  }
+} catch {}
+
 const ROLE_KEY = 'wldd-role'
 /** Black or white text, whichever reads better on a hex background. */
 const readableOn = (hex) => {
