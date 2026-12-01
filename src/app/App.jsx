@@ -1133,19 +1133,20 @@ function TreeSidebar({ role, switchRole, path, look, open }) {
               <div key={x.id} className="sbt-g">
                 <button className="d-item sbt-h" onClick={() => (cur ? setFold((v) => !v) : switchRole(x.id))} aria-expanded={exp}>
                   {I && <I size={18} strokeWidth={1.75} />}<span className="d-lbl">{x.label}</span>
-                  {!exp && due > 0 && <span className="n num">{due}</span>}
-                  <span className="sbt-chev">{exp ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
+                  {due > 0 && <span className="n num sbt-due">{due}</span>}
+                  <span className="sbt-chev"><ChevronRight size={15} /></span>
                 </button>
-                {exp && (
+                {/* Every workspace keeps its pages mounted so it can fold shut while the next one unfolds. */}
+                <div className="sbt-fold" inert={exp ? undefined : ''}>
                   <div className="sbt-kids">
-                    {nav.map((n) => (
-                      <a key={n.to} href={'#' + n.to} className={'d-item sbt-k' + (active(n.to) ? ' on' : '')}>
+                    {(cur ? nav : navFor(x.id, s).filter((n) => !VIEW.hide?.includes(n.to))).map((n) => (
+                      <a key={n.to} href={'#' + n.to} className={'d-item sbt-k' + (cur && active(n.to) ? ' on' : '')} tabIndex={exp ? undefined : -1}>
                         <span className="d-lbl ell">{n.label}</span>
                         {n.n ? <span className="n num"><Ticker value={n.n} /></span> : null}
                       </a>
                     ))}
                   </div>
-                )}
+                </div>
               </div>
             )
           })}

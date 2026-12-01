@@ -312,9 +312,25 @@ html[data-variant='app'] .inp input:focus-visible, html[data-variant='app'] .inp
 html .d-side.sb-tr .d-item { height: 34px; gap: 12px; font-size: 13.5px; font-weight: 450; border-radius: 8px; }
 .sb-tr .d-item > svg { color: var(--fg-2); }
 .sb-tr .sbt-chev { margin-left: auto; display: flex; color: var(--muted); }
+
+/* Motion: switching or folding a workspace. One curve, one duration; the closing workspace and the opening one
+   share the same 280ms so the list below glides once instead of jumping twice. */
+.sb-tr { --sbt-ease: cubic-bezier(.23, 1, .32, 1); --sbt-dur: 280ms; }
 .sb-tr .sbt-h .n + .sbt-chev { margin-left: 6px; }
+.sbt-chev svg { transition: transform var(--sbt-dur) var(--sbt-ease); }
+.sbt-h[aria-expanded='true'] .sbt-chev svg { transform: rotate(90deg); }
+.sbt-due { transition: opacity 160ms ease; }
+.sbt-h[aria-expanded='true'] .sbt-due { opacity: 0; }
+.sbt-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--sbt-dur) var(--sbt-ease); }
+.sbt-g:has(> .sbt-h[aria-expanded='true']) > .sbt-fold { grid-template-rows: 1fr; }
+.sbt-fold > .sbt-kids { min-height: 0; overflow: hidden; opacity: 0; transform: translateY(-4px); transition: opacity 180ms ease, transform var(--sbt-dur) var(--sbt-ease); }
+.sbt-g:has(> .sbt-h[aria-expanded='true']) > .sbt-fold > .sbt-kids { opacity: 1; transform: none; transition: opacity 220ms ease 60ms, transform var(--sbt-dur) var(--sbt-ease); }
+html[data-motion='reduced'] .sb-tr .sbt-fold, html[data-motion='reduced'] .sb-tr .sbt-kids, html[data-motion='reduced'] .sb-tr .sbt-chev svg, html[data-motion='reduced'] .sb-tr .sbt-due { transition: none; }
+@media (prefers-reduced-motion: reduce) { .sb-tr .sbt-fold, .sb-tr .sbt-kids, .sb-tr .sbt-chev svg, .sb-tr .sbt-due { transition: none; } }
 .sb-tr .sbt-h[aria-expanded='true'] { color: var(--fg); }
-.sbt-kids { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
+.sbt-kids { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.sbt-kids::before { content: ''; display: block; height: 2px; flex: none; margin-bottom: -2px; } /* top breathing room that folds away with the list */
+.sbt-kids::after { content: ''; display: block; height: 4px; flex: none; margin-top: -2px; }
 /* guide sits under the 18px icon's centre: 10px row padding + 9px */
 .sbt-k::after { content: ''; position: absolute; left: 19px; top: -1px; bottom: -1px; border-left: 1px solid var(--guide); pointer-events: none; }
 .sbt-k:first-child::after { top: 9px; } /* line starts and ends level with the bar's ends, no stubs past the list */
