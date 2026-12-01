@@ -333,12 +333,23 @@ html[data-motion='reduced'] .sb-tr .sbt-fold, html[data-motion='reduced'] .sb-tr
 .sbt-kids::after { content: ''; display: block; height: 4px; flex: none; margin-top: -2px; }
 /* guide sits under the 18px icon's centre: 10px row padding + 9px */
 .sbt-k::after { content: ''; position: absolute; left: 19px; top: -1px; bottom: -1px; border-left: 1px solid var(--guide); pointer-events: none; }
-.sbt-k:first-child::after { top: 9px; } /* line starts and ends level with the bar's ends, no stubs past the list */
-.sbt-k:last-child::after { bottom: 9px; }
+.sbt-k:first-of-type::after { top: 9px; } /* line starts and ends level with the bar's ends, no stubs past the list */
+.sbt-k:last-of-type::after { bottom: 9px; }
 html .d-side.sb-tr .d-item.on { box-shadow: none; } /* Pop's ring and lip read as extra lines here */
 .sb-tr .sbt-k { padding-left: 40px; color: var(--fg-2); }
 .sb-tr .sbt-k.on { color: var(--fg); font-weight: 550; }
-.sbt-k.on::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); z-index: 1; } /* bar sits on the line, which runs on through the pill */
+/* The active fill and bar are one travelling indicator (TreeKids): pill behind the rows, bar above the guide line. */
+html .d-side.sb-tr .sbt-k.on, html .d-side.sb-tr .sbt-k.on:hover { background: transparent; }
+.sbt-pill, .sbt-bar { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.sbt-pill { right: 0; border-radius: 8px; background: color-mix(in oklab, var(--fg) 7%, transparent); }
+.sbt-bar { z-index: 1; width: 40px; }
+.sbt-bar::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); }
+.sbt-pill.move, .sbt-bar.move { transition: transform 260ms cubic-bezier(.23, 1, .32, 1), height 260ms cubic-bezier(.23, 1, .32, 1); }
+.sbt-bar.move::before { animation: sbt-bar 260ms cubic-bezier(.23, 1, .32, 1); }
+@keyframes sbt-bar { 40% { top: 6px; bottom: 6px; } } /* the bar stretches a touch mid-glide, then settles */
+html[data-motion='reduced'] .sbt-pill.move, html[data-motion='reduced'] .sbt-bar.move { transition: none; }
+html[data-motion='reduced'] .sbt-bar.move::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .sbt-pill.move, .sbt-bar.move { transition: none; } .sbt-bar.move::before { animation: none; } }
 .sb-tr .sb-pins { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 10px; padding-bottom: 10px; }
 .sb-tr .sb-pins .d-sec { padding: 12px 10px 4px; }
 html .d-side.sb-tr .sb-pins .d-item { height: 30px; gap: 10px; }

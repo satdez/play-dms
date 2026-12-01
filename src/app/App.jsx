@@ -1106,6 +1106,37 @@ function SectionsSidebar({ role, switchRole, path, look, open }) {
   )
 }
 
+/** A workspace's pages in the Tree sidebar. One pill (fill + bar on the guide) glides to the active page when you
+    switch pages inside the workspace; it lands without moving when the list first opens or the workspace changes.
+    Exception to the instant-nav rule, Tree only, by request. */
+function TreeKids({ items, isOn, open }) {
+  const box = useRef(null)
+  const [pos, setPos] = useState(null) // { y, h, move }
+  const onIdx = items.findIndex((n) => isOn(n.to))
+  const last = useRef(-1)
+  useLayoutEffect(() => {
+    const el = onIdx >= 0 ? box.current?.querySelectorAll('.sbt-k')[onIdx] : null
+    if (!el) { setPos(null); last.current = -1; return }
+    const move = last.current >= 0 && last.current !== onIdx
+    last.current = onIdx
+    setPos({ y: el.offsetTop, h: el.offsetHeight, move })
+  }, [onIdx, items.length])
+  const st = pos && { transform: `translateY(${pos.y}px)`, height: pos.h }
+  const cls = pos?.move ? ' move' : ''
+  return (
+    <div className="sbt-kids" ref={box}>
+      {pos && <i className={'sbt-pill' + cls} style={st} aria-hidden />}
+      {items.map((n) => (
+        <a key={n.to} href={'#' + n.to} className={'d-item sbt-k' + (isOn(n.to) ? ' on' : '')} tabIndex={open ? undefined : -1} aria-current={isOn(n.to) ? 'page' : undefined}>
+          <span className="d-lbl ell">{n.label}</span>
+          {n.n ? <span className="n num"><Ticker value={n.n} /></span> : null}
+        </a>
+      ))}
+      {pos && <i className={'sbt-bar' + cls} style={st} aria-hidden />}
+    </div>
+  )
+}
+
 /** Tree: every entry is a plain line-icon row. Workspaces carry a chevron; the open one lists its pages
     (no icons) on a thin guide line, the active page a filled pill with a short bar sitting on the line.
     Clicking another workspace switches to it; clicking the current one folds or unfolds it. */
@@ -1138,14 +1169,7 @@ function TreeSidebar({ role, switchRole, path, look, open }) {
                 </button>
                 {/* Every workspace keeps its pages mounted so it can fold shut while the next one unfolds. */}
                 <div className="sbt-fold" inert={exp ? undefined : ''}>
-                  <div className="sbt-kids">
-                    {(cur ? nav : navFor(x.id, s).filter((n) => !VIEW.hide?.includes(n.to))).map((n) => (
-                      <a key={n.to} href={'#' + n.to} className={'d-item sbt-k' + (cur && active(n.to) ? ' on' : '')} tabIndex={exp ? undefined : -1}>
-                        <span className="d-lbl ell">{n.label}</span>
-                        {n.n ? <span className="n num"><Ticker value={n.n} /></span> : null}
-                      </a>
-                    ))}
-                  </div>
+                  <TreeKids items={cur ? nav : navFor(x.id, s).filter((n) => !VIEW.hide?.includes(n.to))} isOn={(to) => cur && active(to)} open={exp} />
                 </div>
               </div>
             )
