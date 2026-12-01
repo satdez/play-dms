@@ -1106,7 +1106,7 @@ function SectionsSidebar({ role, switchRole, path, look, open }) {
   )
 }
 
-/** Squash and stretch for the Tree bar, timed against the glide spring (520ms, peak speed ~20%, overshoot ~60%).
+/** Squash and stretch for the Tree bar, timed against the glide spring (390ms, peak speed ~20%, overshoot ~60%).
     Everything scales with the trip: t = distance ÷ the list's full span (first page to last). The longest trip
     (first ⇄ last) stretches most in flight and squashes hardest on landing; a one-row hop barely flexes.
     It reaches ahead from its trailing end, squashes against the side it arrives on, one rebound. Taller = thinner. */
@@ -1128,7 +1128,7 @@ function squash(el, dy, span) {
     { transform: `scale(${f(1 / (1 - sq))}, ${f(1 - sq)})`, transformOrigin: land, offset: 0.6, easing: 'cubic-bezier(.3, 0, .2, 1)' },
     { transform: `scale(${f(1 - rb)}, ${f(1 + rb)})`, transformOrigin: 'center', offset: 0.8 },
     { transform: 'scale(1, 1)', transformOrigin: 'center' },
-  ], { duration: 520, easing: 'linear' })
+  ], { duration: 390, easing: 'linear' })
 }
 
 /** A workspace's pages in the Tree sidebar. One pill (fill + bar on the guide) glides to the active page when you
