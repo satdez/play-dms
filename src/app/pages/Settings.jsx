@@ -312,6 +312,7 @@ function Preferences({ look }) {
           </div>
         </Row>
         {exp !== 'vercel' && <Row label="Sidebar" tip="Panel · Rail: workspaces on a rail · Icons: collapsed · Stacked: every workspace in one list · Sections: Work, Company and your pods as flat lists · Tree: icon rows with chevrons, pages on a guide line"><Seg id="st-sidebar" value={prefs.sidebar} onChange={set('sidebar')} options={SIDEBARS} /></Row>}
+        <Row label="Tour" tip="The floating guided tour on Prospecting: a cursor walks the page while the voice narrates"><Seg id="st-tour" value={prefs.tour || 'on'} onChange={set('tour')} options={[{ value: 'on', label: 'Show' }, { value: 'off', label: 'Hide' }]} /></Row>
         <button className="st-row st-fold" onClick={() => setFold((v) => !v)} aria-expanded={fold}>
           <div className="st-l">Layout &amp; behaviour<span className="mute xs" style={{ marginLeft: 8 }}>Experience, Home, Density, Motion</span></div>
           <div className="st-c"><ChevronDown size={14} className="mute" style={{ transform: fold ? 'rotate(180deg)' : 'none' }} /></div>

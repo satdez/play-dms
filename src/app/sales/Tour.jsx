@@ -18,6 +18,16 @@ const STOP = { stop: true }
 const halted = (a) => { try { a?.pause() } catch {} }
 let seedBase = null // credits, database and reveals as they ship: the numbers the narration was recorded against
 
+/** Settings › Preferences › Tour (prefs.tour) shows or hides the floating tour; the shell calls setTourOn. */
+let TOUR_ON = (() => { try { return JSON.parse(localStorage.getItem('wldd-prefs') || '{}').tour !== 'off' } catch { return true } })()
+const tourSubs = new Set()
+export const setTourOn = (v) => { if (v === TOUR_ON) return; TOUR_ON = v; tourSubs.forEach((f) => f(v)) }
+export function useTourOn() {
+  const [v, setV] = useState(TOUR_ON)
+  useEffect(() => { tourSubs.add(setV); setV(TOUR_ON); return () => { tourSubs.delete(setV) } }, [])
+  return v
+}
+
 export function Tour({ st, res, setF }) {
   const [open, setOpen] = useState(false)
   const [cur, setCur] = useState(null) // case id
@@ -34,6 +44,8 @@ export function Tour({ st, res, setF }) {
   const audio = useRef(null) // the clip being played
   const cursor = useRef(null)
   const ring = useRef(null)
+  // Turned off mid-run (Settings) or leaving the page: end the job and silence the clip.
+  useEffect(() => () => { job.current.id++; halted(audio.current) }, [])
 
   /* ───────── primitives ───────── */
   const alive = (id) => job.current.id === id

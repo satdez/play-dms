@@ -5,7 +5,7 @@ import { Popover, Tabs } from '../ui'
 import { Src } from './ui'
 import { useProspect, FilterTop, FilterFrame, SigRow, CoRow, PersonRow, InboundRow, MomentRow, BeyondRow, BulkBar } from './kit'
 import { isKnown, setSearchScope } from './prospect'
-import { Tour } from './Tour'
+import { Tour, useTourOn } from './Tour'
 import { AskInline } from './ask'
 
 const TABS = { signals: 'Signals', companies: 'Companies', people: 'People', inbound: 'Inbound', moments: 'Moments' }
@@ -39,6 +39,7 @@ function Arrange({ order, setOrder }) {
 }
 
 export function Prospect() {
+  const tourOn = useTourOn()
   const { st, res, f, setF } = useProspect()
   const [order, setOrderRaw] = useState(readOrder)
   const [tab, setTabRaw] = useState(readTab)
@@ -97,7 +98,7 @@ export function Prospect() {
       )}
     </div>
     </FilterFrame>
-    <Tour st={st} res={res} setF={setF} />
+    {tourOn && <Tour st={st} res={res} setF={setF} />}
     </>
   )
 }
