@@ -283,7 +283,7 @@ function FontSelect({ value, onChange }) {
   )
 }
 const MODES = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]]
-const SIDEBARS = [{ value: 'panel', label: 'Panel' }, { value: 'rail', label: 'Rail' }, { value: 'icons', label: 'Icons' }, { value: 'stack', label: 'Stacked' }, { value: 'sections', label: 'Sections' }]
+const SIDEBARS = [{ value: 'panel', label: 'Panel' }, { value: 'rail', label: 'Rail' }, { value: 'icons', label: 'Icons' }, { value: 'stack', label: 'Stacked' }, { value: 'sections', label: 'Sections' }, { value: 'tree', label: 'Tree' }]
 const ACCENTS = ['#f2bd2f', '#2fa866', '#8e4fd0', '#d6395e', '#2f5fd0', '#e0621b', '#0e8a85', '#18181b']
 
 function Preferences({ look }) {
@@ -321,7 +321,7 @@ function Preferences({ look }) {
         <Row label="To-dos on Home" tip="Strip: one quiet line above the KPIs that opens into today's list · Card: a KPI-sized card with today's and overdue to-dos · Off"><Seg id="st-tdhome" value={prefs.todoHome || 'strip'} onChange={set('todoHome')} options={TODO_HOME} /></Row>
         <Row label="BD filters" tip="Where the global filter lives in Prospecting. Bar: chips above the results · Side panel: every filter grouped down the left, with a count on each option. Phones always use a sheet."><Seg id="st-bdf" value={prefs.bdFilters || 'bar'} onChange={set('bdFilters')} options={[{ value: 'bar', label: 'Bar' }, { value: 'panel', label: 'Side panel' }]} /></Row>
         {prefs.bdFilters === 'panel' && <Row label="Filter panel side" tip="Which side of the page the filter panel docks to. Right-click the panel to switch too."><Seg id="st-bdfs" value={prefs.bdFilterSide || 'left'} onChange={set('bdFilterSide')} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} /></Row>}
-        {exp !== 'vercel' && <Row label="Sidebar" tip="Panel · Rail: workspaces on a rail · Icons: collapsed · Stacked: every workspace in one list · Sections: Work, Company and your pods as flat lists"><Seg id="st-sidebar" value={prefs.sidebar} onChange={set('sidebar')} options={SIDEBARS} /></Row>}
+        {exp !== 'vercel' && <Row label="Sidebar" tip="Panel · Rail: workspaces on a rail · Icons: collapsed · Stacked: every workspace in one list · Sections: Work, Company and your pods as flat lists · Tree: icon rows with chevrons, pages on a guide line"><Seg id="st-sidebar" value={prefs.sidebar} onChange={set('sidebar')} options={SIDEBARS} /></Row>}
         <Row label="Agent placement" tip={'Where the agent sits on every page but Home. ' + ASK_MODES.map((m) => m.label + ': ' + m.tip).join(' · ') + ' · ' + ALT + 'A cycles'}><Seg id="st-ask" value={prefs.ask || 'room'} onChange={set('ask')} options={ASK_MODES.map((m) => ({ value: m.value, label: m.label }))} /></Row>
         <Row label="Record peek" tip="Overlay: a sheet over the page (Attio) or the full page · Docked: the record opens in a panel beside the list, which shrinks to fit"><Seg id="st-peek" value={prefs.peek} onChange={set('peek')} options={[{ value: 'overlay', label: 'Overlay' }, { value: 'docked', label: 'Docked' }]} /></Row>
         <Row label="Assistant" tip={'Docked: Ask WLDD in the top bar opens a chat panel on any page · ' + MOD + 'J'}><Seg id="st-assistant" value={prefs.assistant} onChange={set('assistant')} options={[{ value: 'off', label: 'Off' }, { value: 'docked', label: 'Docked' }]} /></Row>

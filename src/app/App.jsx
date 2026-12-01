@@ -819,6 +819,7 @@ function Sidebar(props) {
   if (kind === 'icons') return <IconSidebar {...props} />
   if (kind === 'stack') return <StackSidebar {...props} />
   if (kind === 'sections') return <SectionsSidebar {...props} />
+  if (kind === 'tree') return <TreeSidebar {...props} />
   return <PanelSidebar {...props} />
 }
 
@@ -1100,6 +1101,62 @@ function SectionsSidebar({ role, switchRole, path, look, open }) {
       </div>
       <div className="d-side-f sbs-foot">
         <a href="#/settings/profile" className="sbs-me"><Avatar size={22} /><span className="ell">{VIEW.person.name}</span><ChevronRight size={13} className="mute" /></a>
+      </div>
+    </aside>
+  )
+}
+
+/** Tree: every entry is a plain line-icon row. Workspaces carry a chevron; the open one lists its pages
+    (no icons) on a thin guide line, the active page a filled pill with a short bar sitting on the line.
+    Clicking another workspace switches to it; clicking the current one folds or unfolds it. */
+function TreeSidebar({ role, switchRole, path, look, open }) {
+  const todoDue = useTodoDue()
+  const { s, nav, pinned, active } = useSide(role, path)
+  const [fold, setFold] = useState(false)
+  useEffect(() => setFold(false), [role])
+  return (
+    <aside className={'d-side sb-tr' + (open ? ' open' : '')}>
+      <div className="d-brand">
+        <a href="#/hub" aria-label="WLDD home"><Mark /></a>
+        <span className="sb-tools"><ThemeToggle look={look} /><CollapseBtn look={look} /></span>
+      </div>
+      <div className="sb-scroll">
+        <nav className="d-nav">
+          <a href="#/hub" className={'d-item' + (onHub(path) ? ' on' : '')}><House size={18} strokeWidth={1.75} /><span className="d-lbl">Home</span></a>
+          <a href="#/todo" className={'d-item' + (onTodo(path) ? ' on' : '')}><ListChecks size={18} strokeWidth={1.75} /><span className="d-lbl">To-do</span>{todoDue > 0 && <span className="n num">{todoDue}</span>}</a>
+          {seen().map((x) => {
+            const cur = x.id === role
+            const exp = cur && !fold
+            const due = pendingOf(x.id, s)
+            const I = ROLE_ICON[x.id]
+            return (
+              <div key={x.id} className="sbt-g">
+                <button className="d-item sbt-h" onClick={() => (cur ? setFold((v) => !v) : switchRole(x.id))} aria-expanded={exp}>
+                  {I && <I size={18} strokeWidth={1.75} />}<span className="d-lbl">{x.label}</span>
+                  {!exp && due > 0 && <span className="n num">{due}</span>}
+                  <span className="sbt-chev">{exp ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
+                </button>
+                {exp && (
+                  <div className="sbt-kids">
+                    {nav.map((n) => (
+                      <a key={n.to} href={'#' + n.to} className={'d-item sbt-k' + (active(n.to) ? ' on' : '')}>
+                        <span className="d-lbl ell">{n.label}</span>
+                        {n.n ? <span className="n num"><Ticker value={n.n} /></span> : null}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </nav>
+        {VIEW.roles.includes('pod') && <div className="sb-pins"><Pinned pinned={pinned} path={path} /></div>}
+        {role === 'bd' && BDL !== 'sources' && s.sales.pins.length > 0 && <div className="sb-pins"><BdPinned path={path} /></div>}
+      </div>
+      <div className="d-side-f">
+        <Avatar />
+        <span className="ell grow" style={{ fontWeight: 500 }}>{VIEW.person.name}</span>
+        <SettingsBtn path={path} />
       </div>
     </aside>
   )

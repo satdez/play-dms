@@ -303,3 +303,23 @@ html[data-variant='app'] .inp input:focus-visible, html[data-variant='app'] .inp
 .l-focus .hub-strip .hub-st { height: 100%; border-radius: 0; box-shadow: none; padding: 12px 14px; background: var(--surface); }
 .l-focus .hub-strip .hub-st:hover { background: color-mix(in oklab, var(--fg) 4%, var(--surface)); }
 .l-focus .hub-strip .hub-st.on { background: color-mix(in oklab, var(--fg) 7%, var(--surface)); }
+
+/* ───────── Tree sidebar: icon rows + chevrons; the open workspace's pages hang off a thin guide line ───────── */
+.sb-tr { --guide: color-mix(in oklab, var(--fg) 22%, var(--bg)); --guide-on: color-mix(in oklab, var(--fg) 62%, var(--bg)); }
+.sb-tr .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; margin: 0 -10px; padding: 0 10px; scrollbar-width: none; }
+.sb-tr .sb-scroll::-webkit-scrollbar { display: none; }
+.sb-tr .d-nav { gap: 2px; }
+html .d-side.sb-tr .d-item { height: 34px; gap: 12px; font-size: 13.5px; font-weight: 450; border-radius: 8px; }
+.sb-tr .d-item > svg { color: var(--fg-2); }
+.sb-tr .sbt-chev { margin-left: auto; display: flex; color: var(--muted); }
+.sb-tr .sbt-h .n + .sbt-chev { margin-left: 6px; }
+.sb-tr .sbt-h[aria-expanded='true'] { color: var(--fg); }
+.sbt-kids { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
+/* guide sits under the 18px icon's centre: 10px row padding + 9px */
+.sbt-kids::before { content: ''; position: absolute; left: 19px; top: 0; bottom: 0; border-left: 1px solid var(--guide); pointer-events: none; }
+.sb-tr .sbt-k { padding-left: 40px; color: var(--fg-2); }
+.sb-tr .sbt-k.on { color: var(--fg); font-weight: 550; }
+.sbt-k.on::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); }
+.sb-tr .sb-pins { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 10px; padding-bottom: 10px; }
+.sb-tr .sb-pins .d-sec { padding: 12px 10px 4px; }
+html .d-side.sb-tr .sb-pins .d-item { height: 30px; gap: 10px; }
