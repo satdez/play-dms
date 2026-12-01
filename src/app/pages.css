@@ -345,13 +345,10 @@ html .d-side.sb-tr .sbt-k.on, html .d-side.sb-tr .sbt-k.on:hover { background: t
 .sbt-pill, .sbt-bar { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
 .sbt-pill { right: 0; border-radius: 8px; background: color-mix(in oklab, var(--fg) 7%, transparent); }
 .sbt-bar { z-index: 1; width: 40px; }
-.sbt-bar::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); }
+.sbt-bar > b { position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); will-change: transform; } /* squash & stretch runs on this (squash() in App.jsx) */
 .sbt-pill.move, .sbt-bar.move { transition: transform var(--sbt-glide-d) var(--sbt-glide), height var(--sbt-glide-d) var(--sbt-glide); }
-.sbt-bar.move::before { animation: sbt-bar var(--sbt-glide-d) cubic-bezier(.23, 1, .32, 1); }
-@keyframes sbt-bar { 25% { top: 6px; bottom: 6px; } } /* the bar stretches a touch mid-glide, then settles */
 html[data-motion='reduced'] .sbt-pill.move, html[data-motion='reduced'] .sbt-bar.move { transition: none; }
-html[data-motion='reduced'] .sbt-bar.move::before { animation: none; }
-@media (prefers-reduced-motion: reduce) { .sbt-pill.move, .sbt-bar.move { transition: none; } .sbt-bar.move::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sbt-pill.move, .sbt-bar.move { transition: none; } }
 .sb-tr .sb-pins { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 10px; padding-bottom: 10px; }
 .sb-tr .sb-pins .d-sec { padding: 12px 10px 4px; }
 html .d-side.sb-tr .sb-pins .d-item { height: 30px; gap: 10px; }

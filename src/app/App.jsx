@@ -1106,6 +1106,26 @@ function SectionsSidebar({ role, switchRole, path, look, open }) {
   )
 }
 
+/** Squash and stretch for the Tree bar, timed against the glide spring (520ms, peak speed ~18%, overshoot ~60%).
+    It stretches thin along the travel (more for longer trips, reaching ahead from its trailing end), squashes wide
+    as it lands on the overshoot, then gives one small rebound. Volume roughly holds: taller is thinner. */
+function squash(el, dy) {
+  if (!el?.animate || !dy) return
+  if (document.documentElement.dataset.motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const k = Math.min(1.1, 0.35 + Math.abs(dy) / 140) // stretch amount grows with distance
+  const lead = dy > 0 ? 'top' : 'bottom' // pinned at the trailing end so it reaches toward the target
+  const land = dy > 0 ? 'bottom' : 'top'
+  el.getAnimations().forEach((a) => a.cancel())
+  el.animate([
+    { transform: 'scale(1, 1)', transformOrigin: lead },
+    { transform: `scale(${(1 / Math.sqrt(1 + k)).toFixed(3)}, ${(1 + k).toFixed(3)})`, transformOrigin: lead, offset: 0.2, easing: 'cubic-bezier(.3, 0, .2, 1)' },
+    { transform: 'scale(1, 1)', transformOrigin: 'center', offset: 0.46, easing: 'cubic-bezier(.2, 0, .3, 1)' },
+    { transform: 'scale(1.35, .78)', transformOrigin: land, offset: 0.6, easing: 'cubic-bezier(.3, 0, .2, 1)' },
+    { transform: 'scale(.92, 1.06)', transformOrigin: 'center', offset: 0.8 },
+    { transform: 'scale(1, 1)', transformOrigin: 'center' },
+  ], { duration: 520, easing: 'linear' })
+}
+
 /** A workspace's pages in the Tree sidebar. One pill (fill + bar on the guide) glides to the active page when you
     switch pages inside the workspace; it lands without moving when the list first opens or the workspace changes.
     Exception to the instant-nav rule, Tree only, by request. */
@@ -1114,12 +1134,17 @@ function TreeKids({ items, isOn, open }) {
   const [pos, setPos] = useState(null) // { y, h, move }
   const onIdx = items.findIndex((n) => isOn(n.to))
   const last = useRef(-1)
+  const lastY = useRef(0)
+  const nub = useRef(null)
   useLayoutEffect(() => {
     const el = onIdx >= 0 ? box.current?.querySelectorAll('.sbt-k')[onIdx] : null
     if (!el) { setPos(null); last.current = -1; return }
     const move = last.current >= 0 && last.current !== onIdx
+    const dy = el.offsetTop - lastY.current
     last.current = onIdx
+    lastY.current = el.offsetTop
     setPos({ y: el.offsetTop, h: el.offsetHeight, move })
+    if (move) squash(nub.current, dy)
   }, [onIdx, items.length])
   const st = pos && { transform: `translateY(${pos.y}px)`, height: pos.h }
   const cls = pos?.move ? ' move' : ''
@@ -1132,7 +1157,7 @@ function TreeKids({ items, isOn, open }) {
           {n.n ? <span className="n num"><Ticker value={n.n} /></span> : null}
         </a>
       ))}
-      {pos && <i className={'sbt-bar' + cls} style={st} aria-hidden />}
+      {pos && <i className={'sbt-bar' + cls} style={st} aria-hidden><b ref={nub} /></i>}
     </div>
   )
 }
