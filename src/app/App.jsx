@@ -1106,22 +1106,27 @@ function SectionsSidebar({ role, switchRole, path, look, open }) {
   )
 }
 
-/** Squash and stretch for the Tree bar, timed against the glide spring (520ms, peak speed ~18%, overshoot ~60%).
-    It stretches thin along the travel (more for longer trips, reaching ahead from its trailing end), squashes wide
-    as it lands on the overshoot, then gives one small rebound. Volume roughly holds: taller is thinner. */
-function squash(el, dy) {
-  if (!el?.animate || !dy) return
+/** Squash and stretch for the Tree bar, timed against the glide spring (520ms, peak speed ~20%, overshoot ~60%).
+    Everything scales with the trip: t = distance ÷ the list's full span (first page to last). The longest trip
+    (first ⇄ last) stretches most in flight and squashes hardest on landing; a one-row hop barely flexes.
+    It reaches ahead from its trailing end, squashes against the side it arrives on, one rebound. Taller = thinner. */
+function squash(el, dy, span) {
+  if (!el?.animate || !dy || !span) return
   if (document.documentElement.dataset.motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-  const k = Math.min(1.1, 0.35 + Math.abs(dy) / 140) // stretch amount grows with distance
-  const lead = dy > 0 ? 'top' : 'bottom' // pinned at the trailing end so it reaches toward the target
+  const t = Math.min(1, Math.abs(dy) / span)
+  const st = 1 + 1.1 * t // flight stretch: ×1.1 per full span → up to 2.1× tall
+  const sq = 0.32 * t // landing squash: up to 32% shorter
+  const rb = 0.08 * t // rebound
+  const f = (n) => n.toFixed(3)
+  const lead = dy > 0 ? 'top' : 'bottom'
   const land = dy > 0 ? 'bottom' : 'top'
   el.getAnimations().forEach((a) => a.cancel())
   el.animate([
     { transform: 'scale(1, 1)', transformOrigin: lead },
-    { transform: `scale(${(1 / Math.sqrt(1 + k)).toFixed(3)}, ${(1 + k).toFixed(3)})`, transformOrigin: lead, offset: 0.2, easing: 'cubic-bezier(.3, 0, .2, 1)' },
+    { transform: `scale(${f(1 / Math.sqrt(st))}, ${f(st)})`, transformOrigin: lead, offset: 0.2, easing: 'cubic-bezier(.3, 0, .2, 1)' },
     { transform: 'scale(1, 1)', transformOrigin: 'center', offset: 0.46, easing: 'cubic-bezier(.2, 0, .3, 1)' },
-    { transform: 'scale(1.35, .78)', transformOrigin: land, offset: 0.6, easing: 'cubic-bezier(.3, 0, .2, 1)' },
-    { transform: 'scale(.92, 1.06)', transformOrigin: 'center', offset: 0.8 },
+    { transform: `scale(${f(1 / (1 - sq))}, ${f(1 - sq)})`, transformOrigin: land, offset: 0.6, easing: 'cubic-bezier(.3, 0, .2, 1)' },
+    { transform: `scale(${f(1 - rb)}, ${f(1 + rb)})`, transformOrigin: 'center', offset: 0.8 },
     { transform: 'scale(1, 1)', transformOrigin: 'center' },
   ], { duration: 520, easing: 'linear' })
 }
@@ -1144,7 +1149,10 @@ function TreeKids({ items, isOn, open }) {
     last.current = onIdx
     lastY.current = el.offsetTop
     setPos({ y: el.offsetTop, h: el.offsetHeight, move })
-    if (move) squash(nub.current, dy)
+    if (move) {
+      const ks = box.current.querySelectorAll('.sbt-k')
+      squash(nub.current, dy, ks.length > 1 ? ks[ks.length - 1].offsetTop - ks[0].offsetTop : 0)
+    }
   }, [onIdx, items.length])
   const st = pos && { transform: `translateY(${pos.y}px)`, height: pos.h }
   const cls = pos?.move ? ' move' : ''
