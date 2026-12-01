@@ -326,3 +326,6 @@ html .d-side.sb-tr .d-item.on { box-shadow: none; } /* Pop's ring and lip read a
 .sb-tr .sb-pins { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 10px; padding-bottom: 10px; }
 .sb-tr .sb-pins .d-sec { padding: 12px 10px 4px; }
 html .d-side.sb-tr .sb-pins .d-item { height: 30px; gap: 10px; }
+/* label and count share one optical centre: tight line boxes, close sizes */
+html .d-side.sb-tr .d-item .d-lbl { line-height: 1; }
+html .d-side.sb-tr .d-item .n { font-size: 12.5px; line-height: 1; font-variant-numeric: tabular-nums; }
