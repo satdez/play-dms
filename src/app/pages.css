@@ -315,9 +315,11 @@ html .d-side.sb-tr .d-item { height: 34px; gap: 12px; font-size: 13.5px; font-we
 
 /* Motion: switching or folding a workspace. One curve, one duration; the closing workspace and the opening one
    share the same 280ms so the list below glides once instead of jumping twice. */
-.sb-tr { --sbt-ease: cubic-bezier(.23, 1, .32, 1); --sbt-dur: 280ms; }
+/* Apple-style springs, sampled from the physics (duration + bounce, like SwiftUI) into linear().
+   glide: 0.42s, bounce 0.25 — settles with a ~3% overshoot. fold: 0.4s, bounce 0 — critically damped, no wobble on height. */
+.sb-tr { --sbt-glide: linear(0, 0.0261, 0.0923, 0.1829, 0.2862, 0.393, 0.4971, 0.5942, 0.6816, 0.758, 0.823, 0.8768, 0.9203, 0.9544, 0.9803, 0.9993, 1.0125, 1.0211, 1.026, 1.0281, 1.0282, 1.0269, 1.0246, 1.0219, 1.0189, 1.0158, 1.013, 1.0103, 1.008, 1.006, 1.0043, 1.0029, 1); --sbt-glide-d: 520ms; --sbt-ease: linear(0, 0.0295, 0.0995, 0.1895, 0.2864, 0.3821, 0.472, 0.5535, 0.6256, 0.6884, 0.7423, 0.7879, 0.8263, 0.8583, 0.8848, 0.9067, 0.9246, 0.9392, 0.9511, 0.9608, 0.9686, 0.9749, 0.98, 0.984, 0.9873, 0.9899, 0.992, 0.9936, 0.995, 0.996, 0.9968, 0.9975, 1); --sbt-dur: 540ms; }
 .sb-tr .sbt-h .n + .sbt-chev { margin-left: 6px; }
-.sbt-chev svg { transition: transform var(--sbt-dur) var(--sbt-ease); }
+.sbt-chev svg { transition: transform var(--sbt-glide-d) var(--sbt-glide); }
 .sbt-h[aria-expanded='true'] .sbt-chev svg { transform: rotate(90deg); }
 .sbt-due { transition: opacity 160ms ease; }
 .sbt-h[aria-expanded='true'] .sbt-due { opacity: 0; }
@@ -344,9 +346,9 @@ html .d-side.sb-tr .sbt-k.on, html .d-side.sb-tr .sbt-k.on:hover { background: t
 .sbt-pill { right: 0; border-radius: 8px; background: color-mix(in oklab, var(--fg) 7%, transparent); }
 .sbt-bar { z-index: 1; width: 40px; }
 .sbt-bar::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); }
-.sbt-pill.move, .sbt-bar.move { transition: transform 260ms cubic-bezier(.23, 1, .32, 1), height 260ms cubic-bezier(.23, 1, .32, 1); }
-.sbt-bar.move::before { animation: sbt-bar 260ms cubic-bezier(.23, 1, .32, 1); }
-@keyframes sbt-bar { 40% { top: 6px; bottom: 6px; } } /* the bar stretches a touch mid-glide, then settles */
+.sbt-pill.move, .sbt-bar.move { transition: transform var(--sbt-glide-d) var(--sbt-glide), height var(--sbt-glide-d) var(--sbt-glide); }
+.sbt-bar.move::before { animation: sbt-bar var(--sbt-glide-d) cubic-bezier(.23, 1, .32, 1); }
+@keyframes sbt-bar { 25% { top: 6px; bottom: 6px; } } /* the bar stretches a touch mid-glide, then settles */
 html[data-motion='reduced'] .sbt-pill.move, html[data-motion='reduced'] .sbt-bar.move { transition: none; }
 html[data-motion='reduced'] .sbt-bar.move::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sbt-pill.move, .sbt-bar.move { transition: none; } .sbt-bar.move::before { animation: none; } }
