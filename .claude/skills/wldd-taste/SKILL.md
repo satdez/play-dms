@@ -42,6 +42,7 @@ Design for **this product's workflows**. Take restraint, density and motion qual
 - Keyboard actions are instant. Mouse actions get the morph.
   - Exception: collapsing/expanding the sidebar morphs on MOD+B too, like Linear (the page panel slides, 260ms).
 - **Sidebar navigation never animates.** The active item is an instant filled background, like Linear: no sliding pill and no layoutId. A sliding indicator is fine inside a page (segments, tabs), never for app-level navigation.
+  - Exception (Satish asked for it): the **Tree** sidebar (`prefs.sidebar = 'tree'`) glides one pill + bar between pages inside a workspace and folds/unfolds workspaces (280ms ease-out). Every other shape stays instant.
 - Blur at 2px bridges crossfades (`<Swap>`).
 - Use delight for rare, high-stakes moments (paying vendors, converting a deal). Use subtle touches for frequent actions.
 
