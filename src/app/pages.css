@@ -338,7 +338,7 @@ html[data-motion='reduced'] .sb-tr .sbt-fold, html[data-motion='reduced'] .sb-tr
 .sbt-k:first-of-type::after { top: 9px; } /* line starts and ends level with the bar's ends, no stubs past the list */
 .sbt-k:last-of-type::after { bottom: 9px; }
 html .d-side.sb-tr .d-item.on { box-shadow: none; } /* Pop's ring and lip read as extra lines here */
-.sb-tr .sbt-k { padding-left: 40px; color: var(--fg-2); }
+.sb-tr .sbt-k { padding-left: 40px; color: var(--fg-2); flex: none; } /* rows keep full size while the fold clips them, so the pill measures true heights mid-fold */
 .sb-tr .sbt-k.on { color: var(--fg); font-weight: 550; }
 /* The active fill and bar are one travelling indicator (TreeKids): pill behind the rows, bar above the guide line. */
 html .d-side.sb-tr .sbt-k.on, html .d-side.sb-tr .sbt-k.on:hover { background: transparent; }
