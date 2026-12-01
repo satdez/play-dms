@@ -126,6 +126,18 @@ try {
   }
 } catch {}
 
+/** One-time sidebar default: bump SIDEBAR_DEFAULT to move every browser onto PREF_DEFAULTS.sidebar once.
+    After that, whatever someone picks in Settings sticks. */
+const SIDEBAR_DEFAULT = 'tree-1'
+try {
+  if (localStorage.getItem('wldd-sidebar-default') !== SIDEBAR_DEFAULT) {
+    const p = JSON.parse(localStorage.getItem('wldd-prefs') || '{}')
+    p.sidebar = 'tree'
+    localStorage.setItem('wldd-prefs', JSON.stringify(p))
+    localStorage.setItem('wldd-sidebar-default', SIDEBAR_DEFAULT)
+  }
+} catch {}
+
 const ROLE_KEY = 'wldd-role'
 /** Black or white text, whichever reads better on a hex background. */
 const readableOn = (hex) => {
@@ -133,7 +145,7 @@ const readableOn = (hex) => {
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#141414' : '#ffffff'
 }
-const PREF_DEFAULTS = { font: 'style', accent: null, density: 'comfortable', motion: 'full', sidebar: 'stack', home: 'stack', peek: 'overlay', assistant: 'off', ask: 'room', bd: 'prospect', bdFilters: 'bar', bdFilterSide: 'left', todoHome: 'strip', ...NOIR_DEFAULTS, viewAs: 'admin', collapsed: false, startRole: 'last', confirmApprove: false, numbers: 'indian', date: 'dmy', week: 'mon', tz: 'Asia/Kolkata' }
+const PREF_DEFAULTS = { font: 'style', accent: null, density: 'comfortable', motion: 'full', sidebar: 'tree', home: 'stack', peek: 'overlay', assistant: 'off', ask: 'room', bd: 'prospect', bdFilters: 'bar', bdFilterSide: 'left', todoHome: 'strip', ...NOIR_DEFAULTS, viewAs: 'admin', collapsed: false, startRole: 'last', confirmApprove: false, numbers: 'indian', date: 'dmy', week: 'mon', tz: 'Asia/Kolkata' }
 
 /** The persona being previewed (Settings › View as). Shell sets it every render, before any child reads it. */
 let VIEW = PERSONAS[0]
@@ -305,7 +317,7 @@ function Shell({ path }) {
     try { localStorage.setItem('wldd-theme', mode); localStorage.setItem(ROLE_KEY, role); localStorage.setItem('wldd-style', style); localStorage.setItem('wldd-exp', exp) } catch {}
   }, [mode, role, style, exp])
   useEffect(() => () => { delete document.documentElement.dataset.style; delete document.documentElement.dataset.exp; delete document.documentElement.dataset.shell }, [])
-  /** Noir desk preset: every piece on at once, or every piece back to today's defaults (Velin · Khadi · Stacked · Stack).
+  /** Noir desk preset: every piece on at once, or every piece back to today's defaults (Velin · Khadi · Tree · Stack).
       It also flips the campaign view to Table (the grid the docked peek is made for) and puts the old layout back after. */
   const setDesk = (on) => {
     setPrefs({ ...prefs, ...(on ? DESK_ON : DESK_OFF), ...(on && { accent: null, collapsed: false }) })
@@ -619,7 +631,8 @@ function TeamBell() {
    panel   — logo, workspace switcher, pages
    rail    — workspace rail on the left, the workspace's pages beside it
    icons   — 56px column, labels in tooltips (full labels again in the phone drawer)
-   stack   — every workspace in one list; the current one open, the others show their pending total (default)
+   stack   — every workspace in one list; the current one open, the others show their pending total
+   tree    — icon rows with chevrons; the open workspace's pages on a guide line, a spring pill between them (default)
    Navigation itself never animates: the active item is an instant fill. */
 /** Mouse toggles morph: remember where the page panel's left edge is, the shell animates from there after the swap. */
 let sbFrom = null

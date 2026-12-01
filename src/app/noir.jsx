@@ -69,7 +69,7 @@ export function NoirTuner({ prefs, setPrefs }) {
 
 /* ───────── Preset ───────── */
 export const DESK_ON = { sidebar: 'sections', home: 'brief', peek: 'docked', assistant: 'docked' }
-export const DESK_OFF = { sidebar: 'stack', home: 'stack', peek: 'overlay', assistant: 'off' }
+export const DESK_OFF = { sidebar: 'tree', home: 'stack', peek: 'overlay', assistant: 'off' }
 export const deskIsOn = (look) => look.style === 'noir' && Object.entries(DESK_ON).every(([k, v]) => look.prefs[k] === v)
 
 /** Two buttons: turn the whole desk on, or put every piece back to today's defaults. */
