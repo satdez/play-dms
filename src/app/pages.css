@@ -317,11 +317,10 @@ html .d-side.sb-tr .d-item { height: 34px; gap: 12px; font-size: 13.5px; font-we
 .sbt-kids { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
 /* guide sits under the 18px icon's centre: 10px row padding + 9px */
 .sbt-k::after { content: ''; position: absolute; left: 19px; top: -1px; bottom: -1px; border-left: 1px solid var(--guide); pointer-events: none; }
-.sbt-k.on::after { display: none; } /* the active pill carries only its bar, not the line */
 html .d-side.sb-tr .d-item.on { box-shadow: none; } /* Pop's ring and lip read as extra lines here */
 .sb-tr .sbt-k { padding-left: 40px; color: var(--fg-2); }
 .sb-tr .sbt-k.on { color: var(--fg); font-weight: 550; }
-.sbt-k.on::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); }
+.sbt-k.on::before { content: ''; position: absolute; left: 18px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--guide-on); z-index: 1; } /* bar sits on the line, which runs on through the pill */
 .sb-tr .sb-pins { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 10px; padding-bottom: 10px; }
 .sb-tr .sb-pins .d-sec { padding: 12px 10px 4px; }
 html .d-side.sb-tr .sb-pins .d-item { height: 30px; gap: 10px; }
