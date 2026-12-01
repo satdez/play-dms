@@ -19,7 +19,8 @@ const halted = (a) => { try { a?.pause() } catch {} }
 let seedBase = null // credits, database and reveals as they ship: the numbers the narration was recorded against
 
 /** Settings › Preferences › Tour (prefs.tour) shows or hides the floating tour; the shell calls setTourOn. */
-let TOUR_ON = (() => { try { return JSON.parse(localStorage.getItem('wldd-prefs') || '{}').tour !== 'off' } catch { return true } })()
+let TOUR_ON = ( // hidden unless turned on
+  () => { try { return JSON.parse(localStorage.getItem('wldd-prefs') || '{}').tour === 'on' } catch { return false } })()
 const tourSubs = new Set()
 export const setTourOn = (v) => { if (v === TOUR_ON) return; TOUR_ON = v; tourSubs.forEach((f) => f(v)) }
 export function useTourOn() {
